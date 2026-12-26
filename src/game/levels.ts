@@ -15,6 +15,7 @@ import l13 from './levels/13.ts';
 import l14 from './levels/14.ts';
 import l15 from './levels/15.ts';
 import l16 from './levels/16.ts';
+import l17 from './levels/17.ts';
 
-export const LEVELS: LevelDef[] = [l01, l02, l03, l04, l05, l06, l07, l08, l09, l10, l11, l12, l13, l14, l15, l16];
+export const LEVELS: LevelDef[] = [l01, l02, l03, l04, l05, l06, l07, l08, l09, l10, l11, l12, l13, l14, l15, l16, l17];
 export const ACTS = ['Strandings', 'The whale road', 'The living', 'The source'];
