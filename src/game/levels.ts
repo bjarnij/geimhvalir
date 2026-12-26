@@ -9,6 +9,7 @@ import l07 from './levels/07.ts';
 import l08 from './levels/08.ts';
 import l09 from './levels/09.ts';
 import l10 from './levels/10.ts';
+import l11 from './levels/11.ts';
 
-export const LEVELS: LevelDef[] = [l01, l02, l03, l04, l05, l06, l07, l08, l09, l10];
+export const LEVELS: LevelDef[] = [l01, l02, l03, l04, l05, l06, l07, l08, l09, l10, l11];
 export const ACTS = ['Strandings', 'The whale road', 'The living', 'The source'];
