@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Crowd, skin, time, type Models } from './models.ts';
+import { Crowd, plain, skin, time, type Models } from './models.ts';
 import type { Zone } from '../game/waves.ts';
 import { LOOKS, type Look } from './themes.ts';
 
@@ -27,15 +27,17 @@ export function makeSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, k: Lo
 const rand = (n: number) => { const s = Math.sin(n * 91.17) * 43758.5453; return s - Math.floor(s); };
 interface Prop { kind: 'rock0' | 'rock1' | 'rock2' | 'rib' | 'vertebra' | 'coral' | 'shard' | 'wreck' | 'tooth' | 'brood'; x: number; y: number; z: number; s: number; spin: number; rot: number; side: number; on: boolean; zones: Zone[] }
 const LEN = 260;
+/** On a phone, detailed scenery gets a plainer model once its details are too small to see: how coarse, and from how far away (per unit of size). */
+const PLAIN = { coral: 0.26, brood: 0.26, rib: 0.9, vertebra: 0.5, tooth: 0.5, wreck: 0.6 } as Partial<Record<Prop['kind'], number>>, AFAR = 150;
 
 export class Scenery {
-  group = new THREE.Group(); private props: Prop[] = []; private crowds = new Map<string, Crowd>(); private dust: THREE.LineSegments; private planet: THREE.Mesh; private stars: THREE.Points; zone: Zone = 'ribs'; speed = 15; private rim = new THREE.Color(0xff3a18); private flesh: THREE.Mesh; private rise = 0; private whales: Crowd;
+  group = new THREE.Group(); private props: Prop[] = []; private crowds = new Map<string, Crowd>(); private afar = matchMedia('(pointer: coarse)').matches ? AFAR : Infinity; private dust: THREE.LineSegments; private planet: THREE.Mesh; private stars: THREE.Points; zone: Zone = 'ribs'; speed = 15; private rim = new THREE.Color(0xff3a18); private flesh: THREE.Mesh; private rise = 0; private whales: Crowd; private sight = new THREE.Frustum(); private seen = new THREE.Matrix4();
   /** How many living whales swim along. */ pod = 0; /** The sideways current, shown by slanting speed lines. */ wind = 0;
   constructor(models: Models) {
     // Scenery is kept dark on purpose: anything bright is something you can hit, collect or be hit by.
     const mat = skin({ rim: this.rim, rimPower: 0.3, breathe: 0, flap: 0.8, speed: 1.6, dim: 0.34, glow: 0.55 });
     const hush = skin({ rim: this.rim, rimPower: 0.15, breathe: 0, flap: 0.3, speed: 1, dim: 0.13, glow: 0.08 }); // old, empty nests: must not look like the ones that hatch
-    for (const [k, n] of [['rock0', 90], ['rock1', 90], ['rock2', 90], ['rib', 44], ['vertebra', 40], ['coral', 110], ['shard', 90], ['wreck', 12], ['tooth', 70], ['brood', 24]] as const) { const c = new Crowd(models[k], k === 'brood' ? hush : mat, n); this.crowds.set(k, c); this.group.add(c.mesh); }
+    for (const [k, n] of [['rock0', 90], ['rock1', 90], ['rock2', 90], ['rib', 44], ['vertebra', 40], ['coral', 110], ['shard', 90], ['wreck', 12], ['tooth', 70], ['brood', 24]] as const) { const c = new Crowd(models[k], k === 'brood' ? hush : mat, n); c.sight = this.sight; this.crowds.set(k, c); this.group.add(c.mesh); const cell = PLAIN[k]; if (cell && this.afar < Infinity) { const f = new Crowd(plain(models[k], cell), k === 'brood' ? hush : mat, n); f.sight = this.sight; this.crowds.set(`${k} afar`, f); this.group.add(f.mesh); } }
     for (let i = 0; i < 190; i++) { // rocks drifting beneath and beside the lane
       const side = rand(i) < 0.5 ? -1 : 1, deep = rand(i + 500) < 0.55, x = deep ? (rand(i + 90) - 0.5) * 90 : side * (19 + rand(i + 90) * 42), y = deep ? -13 - rand(i + 300) * 34 : -9 + rand(i + 300) * 16;
       this.props.push({ kind: (['rock0', 'rock1', 'rock2'] as const)[i % 3], x, y, z: -LEN + 40 + rand(i + 40) * LEN, s: 0.7 + Math.pow(rand(i + 7), 3) * (deep ? 6 : 3.4), spin: (rand(i + 11) - 0.5) * 0.7, rot: rand(i + 13) * 6, side: 1, on: true, zones: i % 5 === 0 ? ['belt', 'open', 'ribs', 'ice', 'wreck', 'nest'] : i % 5 < 3 ? ['belt', 'ice', 'wreck'] : ['belt'] });
@@ -70,14 +72,15 @@ export class Scenery {
     this.rim.set(k.rim); const f = (this.flesh.material as THREE.ShaderMaterial).uniforms, u = (this.planet.material as THREE.ShaderMaterial).uniforms; f.skin.value.set(...k.skin); f.vein.value.set(...k.vein); f.fog.value.set(k.fog); this.planet.visible = !!k.planet && !dark;
     if (k.planet) { u.a.value.set(...k.planet.a); u.b.value.set(...k.planet.b); u.k.value.set(...k.planet.c); u.edge.value.set(...k.planet.edge); this.planet.position.set(...k.planet.at); }
   }
-  update(dt: number) {
+  update(dt: number, camera: THREE.Camera) {
+    camera.updateMatrixWorld(); this.sight.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = this.zone === 'flesh' || this.zone === 'teeth' ? 1 : 0; this.rise += (near - this.rise) * (1 - Math.exp(-dt * 0.7)); this.flesh.visible = this.rise > 0.02; this.flesh.position.y = -13.5 - (1 - this.rise) * 70; (this.flesh.material as THREE.ShaderMaterial).uniforms.uS.value += this.speed * dt;
     this.dust.rotation.y += (-this.wind * 0.07 - this.dust.rotation.y) * (1 - Math.exp(-dt * 2)); this.whales.begin(); const T = time.value; for (let i = 0; i < this.pod; i++) { const s = i % 2 ? 1 : -1; this.whales.add(s * (44 + (i >> 1) * 34) + Math.sin(T * 0.13 + i * 2) * 5, -17 - (i % 3) * 7 + Math.sin(T * 0.4 + i) * 2.2, -62 - i * 24 + Math.sin(T * 0.1 + i * 1.7) * 16, Math.sin(T * 0.4 + i + 1) * 0.05, Math.sin(T * 0.13 + i * 2 + 1.5) * -0.08 * s, Math.sin(T * 0.3 + i) * 0.08, 0.95, 0, i * 1.3); } this.whales.end();
     const v = this.speed * dt; for (const c of this.crowds.values()) c.begin();
     (this.dust.material as THREE.ShaderMaterial).uniforms.uS.value += v * 2.2; this.planet.rotation.y += dt * 0.004;
     for (const p of this.props) {
       p.z += v; p.rot += p.spin * dt; if (p.z > 40) { p.z -= LEN; p.on = p.zones.includes(this.zone); }
-      if (p.on) { const rock = p.kind.startsWith('rock') || p.kind === 'wreck' || p.kind === 'shard', far = Math.min(1, (p.z + 220) / 35); this.crowds.get(p.kind)!.add(p.x, p.y, p.z, p.kind === 'shard' ? p.rot * 0.2 : rock ? p.rot * 0.7 : 0, p.side < 0 ? Math.PI + p.rot : p.rot, 0, p.s * Math.max(0.01, far), 0, p.x); }
+      if (p.on) { const rock = p.kind.startsWith('rock') || p.kind === 'wreck' || p.kind === 'shard', far = Math.min(1, (p.z + 220) / 35); const cell = PLAIN[p.kind], afar = cell && camera.position.z - p.z > cell * p.s * this.afar; this.crowds.get(afar ? `${p.kind} afar` : p.kind)!.add(p.x, p.y, p.z, p.kind === 'shard' ? p.rot * 0.2 : rock ? p.rot * 0.7 : 0, p.side < 0 ? Math.PI + p.rot : p.rot, 0, p.s * Math.max(0.01, far), 0, p.x); }
     }
     for (const c of this.crowds.values()) c.end();
   }

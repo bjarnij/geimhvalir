@@ -5,6 +5,7 @@ import { FIELD, STEP, World } from './game/world.ts';
 import { LEVELS } from './game/levels.ts';
 import { newLoadout, nextCost, type Loadout } from './game/upgrades.ts';
 import type { Input } from './game/types.ts';
+import { Pacer } from './pace.ts';
 import { startTracking, trackLevel } from './track.ts';
 
 /** `wins` is also the shuffle: a level stays the same until you beat it, then comes back rearranged. `medals` are bits: 80% destroyed, all destroyed, untouched. */
@@ -39,7 +40,7 @@ const act: Actions = {
   title() { if (mode === 'paused') bank(); sound.pause(false); fresh(); stage('title'); ui.title(save.cash); },
   resume() { mode = 'play'; acc = 0; sound.pause(false); ui.playing(); immerse(); },
   buy(id) { const c = nextCost(save.loadout, id); if (c === undefined || c > save.cash) return; save.cash -= c; save.loadout[id]++; store(); sound.blip(); if (mode === 'hangar') world = make(); ui.shop(save.loadout, save.cash, mode === 'dock', reached()); },
-  undock() { sound.blip(); const before = world.loadout; world.loadout = { ...save.loadout }; world.refit(before); mode = 'play'; acc = 0; keys.clear(); view.staged = false; view.dress(world.level.theme, world.level.dark); view.scenery.reset(world.zone); view.scenery.speed = 15; sound.mood = 'play'; ui.playing(); },
+  undock() { sound.blip(); const before = world.loadout; world.loadout = { ...save.loadout }; world.refit(before); mode = 'play'; acc = 0; keys.clear(); view.staged = false; view.dress(world.level.theme, world.level.dark); view.scenery.reset(world.zone); view.scenery.speed = 15; sound.mood = 'play'; ui.playing(); immerse(); },
   nova() { if (mode === 'play') nova = true; },
   camera() { if (mode === 'play') nextCamera(); },
   pause() { pause(); },
@@ -68,7 +69,7 @@ addEventListener('keydown', e => {
   if (mode !== 'play') return; keys.add(k); if (k.startsWith('Arrow') || k === 'Space') e.preventDefault();
   if (e.repeat) return; if (k === 'Space') nova = true; if (k === 'KeyC') nextCamera(); const d = ['Digit1', 'Digit2', 'Digit3'].indexOf(k); if (d >= 0) camera(MODES[d]);
 });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); sound.sleep(document.hidden); stale = true; }); addEventListener('resize', () => { stale = true; });
 const canvas = view.renderer.domElement;
 // A mouse points at where to fly. A finger drags the ship from wherever it touches, so it never has to cover the ship; a second finger pinches to zoom.
 const reach = () => (FIELD.x * 2) / (Math.min(innerWidth, 560) * 0.72); // field units per pixel dragged
@@ -91,7 +92,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 // Buttons on screen follow whatever was used last: fingers, or mouse and keys.
 const touch = (on: boolean) => document.documentElement.classList.toggle('touch', on);
 touch(matchMedia('(pointer: coarse)').matches); addEventListener('pointerdown', e => touch(e.pointerType === 'touch'), true); addEventListener('keydown', () => touch(false), true);
-/** On a phone, fill the screen and keep it awake. Both are optional: some browsers refuse. */
+/** On a phone, fill the screen and keep it awake while flying. Both are optional: some browsers refuse. */
 let awake: WakeLockSentinel | undefined;
 const immerse = () => {
   if (!document.documentElement.classList.contains('touch')) return;
@@ -108,6 +109,8 @@ function input(): Input {
 
 // ------------------------------------------------------------------ loop
 const buzz = (ms: number) => { if (document.documentElement.classList.contains('touch')) navigator.vibrate?.(ms); };
+// Phones draw at most 60 frames a second, and 30 in the menus, where little moves. A paused game is drawn once and then left alone.
+const pacer = new Pacer(), phone = matchMedia('(pointer: coarse)').matches; let stale = true;
 let pilot: ((n: number) => Input) | undefined, frameNo = 0;
 function events() {
   for (const e of world.events) {
@@ -117,7 +120,10 @@ function events() {
   }
 }
 function tick(now: number) {
-  requestAnimationFrame(tick); const dt = Math.min(0.1, Math.max(0, (now - prev) / 1000)); prev = now; if (mode === 'loading') return;
+  requestAnimationFrame(tick); const limit = !phone ? Infinity : mode === 'play' ? 60 : 30; if (!pacer.due(now, limit)) return; view.goal = pacer.goal(limit);
+  const dt = Math.min(0.1, Math.max(0, (now - prev) / 1000)); prev = now; if (mode === 'loading') return;
+  if (mode !== 'play' && awake) { void awake.release().catch(() => {}); awake = undefined; } // let the screen turn itself off in the menus
+  if (mode === 'paused' && !stale) return; stale = mode !== 'paused';
   let vdt = dt;
   if (mode === 'play') {
     slowmo = Math.max(0, slowmo - dt); const rate = slowmo > 0 ? 0.3 : 1; vdt = dt * rate; acc += vdt; let n = 0;

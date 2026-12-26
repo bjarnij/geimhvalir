@@ -21,16 +21,16 @@ export interface CameraTuning { zoom: number; tilt: number }
 
 export class View {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(52, 1, 0.1, 1500); scenery!: Scenery;
-  mode: CameraMode = 'chase'; staged = true; tuning: CameraTuning = { zoom: 1, tilt: 0 }; scale = 1; fps = 60;
+  mode: CameraMode = 'chase'; staged = true; tuning: CameraTuning = { zoom: 1, tilt: 0 }; scale = 1; fps = 60; /** Frames a second to aim for. */ goal = 60; private phone = matchMedia('(pointer: coarse)').matches;
   private composer: EffectComposer; private bloom: UnrealBloomPass; private crowds = new Map<EnemyKind | 'rock1' | 'rock2' | 'bossarm', Crowd>(); private particles = new Particles(); private orbs = new Orbs(1200); private halos = new Orbs(260); private bars = new Bars(); private beams = new Beams(); private lances: { x: number; z: number; w: number; t: number }[] = []; private theme = ''; private dark = false; private shown = new WeakMap<Enemy, number>(); private debris!: Debris;
   private ship = new THREE.Group(); private shipBody!: THREE.Mesh; private pods: THREE.Mesh[] = []; private flames: THREE.Mesh[] = []; private shield!: THREE.Mesh; private marker!: THREE.Mesh; private cockpit = new THREE.Group(); private shots!: THREE.InstancedMesh; private gems!: Crowd; private badges = new Map<PickupKind, THREE.Sprite[]>(); private fittings!: Fittings; private dais = new THREE.Group();
   /** What the ship is wearing. In the hangar, `bay` says which part of the screen to show it in. */
   loadout: Loadout = newLoadout(); private sun!: Record<'key' | 'back' | 'fill', THREE.DirectionalLight>; bay?: () => DOMRect | undefined; spin = 0; private yaw = 0.6;
-  private lights: { l: THREE.PointLight; t: number; power: number }[] = []; private shake = 0; private pos = new THREE.Vector3(0, 11, 18); private look = new THREE.Vector3(0, 0, -10); private up = new THREE.Vector3(0, 1, 0); private snap = true; private ceiling = 2; private floor = matchMedia('(pointer: coarse)').matches ? 0.6 : 0.75; private capped = false; private trial?: { fps: number; scale: number; t: number }; private slow = 0; private fast = 0; private orbit = 0.6;
+  private lights: { l: THREE.PointLight; t: number; power: number }[] = []; private shake = 0; private pos = new THREE.Vector3(0, 11, 18); private look = new THREE.Vector3(0, 0, -10); private up = new THREE.Vector3(0, 1, 0); private snap = true; private ceiling = this.phone ? 1.5 : 2; private floor = this.phone ? 0.6 : 0.75; private capped = false; private trial?: { fps: number; scale: number; t: number }; private slow = 0; private fast = 0; private orbit = 0.6;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 }));
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.phone ? 2 : 4 }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.55, 0.95); this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.scene.fog = new THREE.FogExp2(0x14060a, 0.0072); this.scale = Math.min(devicePixelRatio, 1.5); this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -81,7 +81,7 @@ export class View {
   private adapt(dt: number) {
     if (dt <= 0 || dt > 0.25 || document.hidden) return; // ignore hitches and pauses
     this.fps = lerp(this.fps, 1 / Math.max(dt, 0.001), 0.05); const top = Math.min(devicePixelRatio, this.ceiling);
-    if (this.fps < 52) { this.slow += dt; this.fast = 0; } else { this.slow = 0; this.fast += dt; }
+    if (this.fps < this.goal * 0.87) { this.slow += dt; this.fast = 0; } else { this.slow = 0; this.fast += dt; }
     if (this.trial) { // did the last step down help? If not, the display is capped (30 Hz, power saving), so undo it
       this.trial.t += dt; if (this.trial.t > 2.5) { if (this.fps < this.trial.fps * 1.06) { this.scale = this.trial.scale; this.ceiling = this.scale; this.capped = true; this.resize(); } this.trial = undefined; this.slow = 0; }
       return;
@@ -125,7 +125,7 @@ export class View {
   // ------------------------------------------------------------ frame
   frame(w: World, alpha: number, dt: number) {
     time.value += dt; const t = time.value, p = w.player, ix = (b: { x: number; px: number }) => lerp(b.px, b.x, alpha), iz = (b: { z: number; pz: number }) => lerp(b.pz, b.z, alpha), x = ix(p), z = iz(p);
-    this.adapt(dt); this.scenery.wind = this.staged ? 0 : w.wind; this.scenery.update(dt);
+    this.adapt(dt); this.scenery.wind = this.staged ? 0 : w.wind;
     // player
     this.ship.visible = !p.dead; this.ship.position.set(x, this.staged ? Math.sin(t * 1.3) * 0.08 : 0, z); this.ship.rotation.set(-p.vz * 0.008, -p.bank * 0.12, this.staged ? Math.sin(t * 0.9) * 0.05 : p.bank);
     const blink = p.mercy > 0 && w.hits > 0 && !this.staged && Math.sin(t * 50) > 0.3; this.shipBody.visible = !blink; const first = this.mode === 'cockpit' && !this.staged; this.marker.visible = !this.staged && !first; this.cockpit.visible = first; for (const f of this.flames) { f.visible = !first; f.scale.z = 1.35 + -p.vz * 0.04; }
@@ -163,7 +163,7 @@ export class View {
     for (const c of w.pickups) { const [r, g, b] = PICKUP[c.kind], cx = ix(c), cz = iz(c), bob = Math.sin(t * 4 + c.x) * 0.1; if (c.kind === 'crystal' || c.kind === 'bigcrystal') { const s = c.kind === 'crystal' ? 0.9 : 1.6; this.gems.add(cx, bob, cz, 0, t * 3 + c.x, 0, s); this.gems.add(cx, bob, cz, Math.PI, -t * 3 - c.x, 0, s); this.halos.add(cx, bob, cz, s * 0.75, r * 0.5, g * 0.5, b * 0.5, HALO); } else { const i = used[c.kind] = (used[c.kind] ?? -1) + 1, m = this.badges.get(c.kind)?.[i]; if (m) { m.visible = true; m.position.set(cx, bob, cz); m.scale.setScalar(1.75 + 0.12 * Math.sin(t * 6)); } this.halos.add(cx, bob, cz, 1.7 + 0.2 * Math.sin(t * 6), r * 1.5, g * 1.5, b * 1.5, HALO); } }
     this.gems.end(); this.halos.end(); this.debris.update(dt); this.particles.flush();
     for (const l of this.lights) { l.t = Math.max(0, l.t - dt * 3.2); l.l.intensity = l.power * l.t * l.t; }
-    this.moveCamera(x, z, p.bank, dt); this.composer.render(dt);
+    this.moveCamera(x, z, p.bank, dt); this.scenery.update(dt, this.camera); this.composer.render(dt);
   }
   /** Tough enemies always show their health; small ones once they have been hit. */
   private healthBar(e: Enemy, x: number, y: number, z: number, dt: number) {

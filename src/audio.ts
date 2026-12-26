@@ -15,6 +15,8 @@ export class Sound {
   private apply() { if (!this.c) return; const t = this.c.currentTime; this.music.gain.setTargetAtTime(this.level('music'), t, 0.06); this.sfx.gain.setTargetAtTime(this.level('effects'), t, 0.03); }
   set(music: boolean, effects: boolean) { this.on = { music, effects }; this.apply(); }
   /** Music drops to a murmur while the game is paused. */
+  /** Nothing should keep playing, or using battery, behind a locked screen or another app. */
+  sleep(on: boolean) { if (this.c) void (on ? this.c.suspend() : this.c.resume()).catch(() => {}); }
   pause(on: boolean) { this.hushed = on; this.apply(); }
   private tone(f0: number, f1: number, dur: number, vol: number, type: OscillatorType = 'square', at = 0, out: AudioNode = this.sfx, cut = 0, attack = 0.003) {
     const c = this.c!, t = Math.max(c.currentTime, at || c.currentTime), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);

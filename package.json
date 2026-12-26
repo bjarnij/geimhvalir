@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "node --test tools/sim.test.ts",
+    "test": "node --test tools/sim.test.ts tools/pace.test.ts",
     "bot": "node tools/bot.ts",
     "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P tools/build_models.py"
   },
