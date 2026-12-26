@@ -3,6 +3,7 @@ import type { GameEvent } from './game/types.ts';
 /** Everything you hear is synthesised here; there are no audio files. */
 export class Sound {
   private c?: AudioContext; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private noise!: AudioBuffer; private echo!: DelayNode; private last = new Map<string, number>(); private on = { music: true, effects: true }; private hushed = false; mood: 'title' | 'play' | 'boss' | 'off' = 'title'; private next = 0; private step = 0;
+  /** Each act plays in its own key and tempo. */ act = 0;
   /** Browsers only allow sound after a click or key press. */
   start() {
     if (this.c) { if (this.c.state === 'suspended') void this.c.resume(); return; }
@@ -37,17 +38,20 @@ export class Sound {
       case 'nova': this.hiss(1.5, 0.75, 4200, 60); this.tone(90, 26, 1.3, 0.7, 'sine'); break;
       case 'enemyfire': if (this.ok('f', 0.09)) this.tone(420 * r, 760, 0.09, 0.03, 'sine'); break;
       case 'bossin': case 'bossphase': this.tone(62, 38, 2.6, 0.5, 'sawtooth', 0, this.sfx, 700, 0.3); this.tone(93, 55, 2.4, 0.3, 'sawtooth', 0, this.sfx, 600, 0.4); break;
+      case 'lance': this.tone(1800, 240, 0.28, 0.09, 'sawtooth', 0, this.sfx, 4200); this.hiss(0.22, 0.12, 6500, 900, 'bandpass'); break;
+      case 'beam': if (this.ok('b', 0.06)) { this.tone(160, 74, 0.5, 0.2, 'sawtooth', 0, this.sfx, 2400); this.hiss(0.35, 0.16, 5200, 500, 'bandpass'); } break;
+      case 'aegis': this.tone(660, 990, 0.2, 0.08, 'sine'); break;
       case 'win': [392, 523, 659, 784].forEach((f, i) => this.tone(f, f, 1.6 - i * 0.2, 0.12, 'triangle', this.c!.currentTime + i * 0.12)); break;
     }
   }
   blip(up = true) { if (this.c) this.tone(up ? 520 : 300, up ? 1040 : 200, 0.12, 0.12, 'triangle'); }
   private schedule() {
     const c = this.c!; if (c.state !== 'running') return; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
-    while (this.next < c.currentTime + 0.2) { this.bar(this.step++, this.next); this.next += 60 / (this.mood === 'boss' ? 126 : 112) / 4; }
+    while (this.next < c.currentTime + 0.2) { this.bar(this.step++, this.next); this.next += 60 / (this.mood === 'boss' ? 126 : 112 + this.act * 3) / 4; }
   }
   private bar(s: number, t: number) {
-    if (this.mood === 'off') return; const m = this.mood, i = s % 16, b = Math.floor(s / 16) % 8, hz = (n: number) => 55 * 2 ** (n / 12), out = this.music;
-    const root = m === 'boss' ? [0, 0, 1, 0, 0, 0, 3, 1][b] : [0, 0, -4, -4, 3, 3, -2, -2][b], minor = root === -4 || root === 3 || root === -2 ? [0, 4, 7] : [0, 3, 7];
+    if (this.mood === 'off') return; const m = this.mood, i = s % 16, b = Math.floor(s / 16) % 8, hz = (n: number) => 55 * 2 ** ((n + (m === 'title' ? 0 : [0, 3, -2, 1][this.act])) / 12), out = this.music;
+    const root = m === 'boss' ? [0, 0, 1, 0, 0, 0, 3, 1][b] : [[0, 0, -4, -4, 3, 3, -2, -2], [0, 0, 3, 3, -4, -4, -2, 0], [0, -4, 3, -2, 0, -4, 3, -2], [0, 0, 0, 0, -4, -4, -2, 1]][m === 'title' ? 0 : this.act][b], minor = root === -4 || root === 3 || root === -2 ? [0, 4, 7] : [0, 3, 7];
     if (i === 0 && (m !== 'boss' || b % 2 === 0)) for (const k of minor) for (const det of [0.997, 1.004]) this.tone(hz(root + k + 24) * det, hz(root + k + 24) * det, 2.6, 0.032, 'sawtooth', t, out, 1500, 0.35);
     if (m !== 'title') {
       if (m === 'boss' ? i % 4 === 0 || i === 14 : i === 0 || i === 6 || i === 8 || (i === 14 && b % 2)) this.tone(140, 38, 0.2, 0.7, 'sine', t, out);

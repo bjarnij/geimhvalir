@@ -96,6 +96,25 @@ export class Bars {
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; this.p.needsUpdate = this.k.needsUpdate = true; }
 }
 
+/** Lines of fire down the lane, theirs and yours. `state` runs 0 to 1 while a beam warns, then 1 to 2 while it burns. */
+export class Beams {
+  mesh: THREE.Mesh; private p: THREE.InstancedBufferAttribute; private k: THREE.InstancedBufferAttribute; private g: THREE.InstancedBufferGeometry; private n = 0; private max = 40;
+  constructor() {
+    this.g = quad(); const at = (k: string, s: number) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(this.max * s), s).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, b); return b; }; this.p = at('aP', 4); this.k = at('aK', 2);
+    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ uniforms: { uTime: time }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
+      vertexShader: `attribute vec4 aP; attribute vec2 aK; varying vec2 vUv; varying vec2 vK; varying float vZ,vD; void main(){ vK=aK; vUv=position.xy; float z=mix(aP.y,aP.z,position.y*.5+.5); vZ=z; vec4 mv=viewMatrix*vec4(aP.x+position.x*aP.w*1.6,0.,z,1.); vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec2 vK; varying float vZ,vD; ${NOISE}
+      void main(){ float x=abs(vUv.x)*1.6, ends=smoothstep(1.,.96,abs(vUv.y)), near=mix(.25,1.,smoothstep(1.,10.,vD)); vec4 c;
+        if(vK.x<1.){ float k=vK.x; float edge=smoothstep(.10,.0,abs(x-mix(1.4,1.,k)))*(.35+.65*k), mid=smoothstep(.09,.0,x)*(.5+.5*k); float dash=.55+.45*step(.35,fract(vZ*.28-uTime*2.4)); float a=(edge*.8+mid*dash)*(.75+.25*sin(uTime*40.*k)); c=vec4(vec3(1.5,.06,.5)*a+vec3(.25,0.,.08)*step(x,1.)*k*.5,a*.3); }
+        else { float t=vK.x-1.; float open=smoothstep(0.,.08,t)*smoothstep(1.,.82,t); float n=vn(vec2(vUv.x*3.,vZ*.5+uTime*30.))*.5+vn(vec2(vUv.x*7.,vZ*1.3+uTime*55.))*.5; float w=open*(.86+.24*n); float core=smoothstep(w*.42,0.,x), body=smoothstep(w,w*.3,x), glow=exp(-x*2.4)*open;
+          c=vK.y>.5?vec4(vec3(.8,1.8,2.4)*core+vec3(.05,.55,1.2)*body+vec3(.0,.18,.4)*glow,body*.35):vec4(vec3(1.7,1.4,1.6)*core+vec3(1.15,.02,.42)*body+vec3(.4,.0,.2)*glow,body*.6); }
+        gl_FragColor=c*ends*near; if(gl_FragColor.a+gl_FragColor.r+gl_FragColor.b<.004) discard; }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+  }
+  begin() { this.n = 0; }
+  add(x: number, far: number, near: number, width: number, state: number, own = false) { if (this.n >= this.max) return; this.p.setXYZW(this.n, x, far, near, width); this.k.setXY(this.n, state, own ? 1 : 0); this.n++; }
+  end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; this.p.needsUpdate = this.k.needsUpdate = true; }
+}
+
 /** Tumbling wreckage. */
 export class Debris {
   crowd: Crowd; private d: { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; s: number; t: number; life: number }[] = [];

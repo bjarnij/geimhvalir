@@ -387,8 +387,191 @@ def scenery():
         m.add(ball(t, (w * 1.05, w * 1.05, w * .6), 2), col, 0, .5, glow=1.5, flex=lambda p: max(0, p.z - .5) * .12)
     m.done(rays=16)
 
+
+# ------------------------------------------------- creatures of the later levels
+VIOLET = (0.42, 0.22, 1.0); ICEB = (0.25, 0.75, 1.0); CHITIN = (0.10, 0.12, 0.13); PALE = (0.55, 0.50, 0.46)
+def ringed(n, f):
+    for i in range(n): f(2 * math.pi * i / n, i)
+
+def urchin():
+    m = Model("urchin"); rnd = random.Random(21); c, g = veins(mottled((.07, .04, .09), SHELL, 2), (1, .2, .08), 2.2, .09, 2.4)
+    m.add(fuse([ball((0, 0, 0), .62, 4)], .07, 2, .08, 3, .05, 1600), c, .3, .3, glow=g)
+    for i in range(46):
+        a = i * 2.39996; z = 1 - 2 * (i + .5) / 46; r = math.sqrt(1 - z * z); d = V((r * math.cos(a), r * math.sin(a), z)); L = rnd.uniform(1.15, 1.6)
+        m.add(tube([d * .5, d * L * .7, d * L], [.055, .035, .006], 5), lambda p: mix((.09, .05, .1), (1, .3, .1), smooth(1.05, 1.5, p.length)), .5, .3, glow=lambda p: smooth(1.1, 1.5, p.length) * 1.6)
+    m.done(.7, 16)
+
+def jelly():
+    m = Model("jelly"); n = 28; secs = []
+    for j in range(13):
+        t = j / 12; a = t * 1.75; secs.append([(1.35 * math.sin(a) * math.cos(q) * (1 + .05 * math.cos(q * 8) * t), 1.35 * math.sin(a) * math.sin(q) * (1 + .05 * math.cos(q * 8) * t), 1.05 * math.cos(a) + .1) if j else (.02 * math.cos(q), .02 * math.sin(q), 1.15) for q in (2 * math.pi * i / n for i in range(n))])
+    rib = lambda p: max(0, math.cos(math.atan2(p.y, p.x) * 8)) ** 6 * smooth(.2, .8, math.hypot(p.x, p.y))
+    m.add(rings(secs, False), lambda p: mix(mix((.04, .10, .16), (.10, .28, .36), smooth(.2, 1.1, p.z)), ICEB, rib(p)), .1, .12, glow=lambda p: rib(p) * 1.5 + .06, flex=lambda p: smooth(.7, 1.4, math.hypot(p.x, p.y)) * .25)
+    m.add(ball((0, 0, .35), (.42, .42, .38), 3), (.35, .85, 1), 0, .3, glow=1.7)
+    ringed(12, lambda a, i: m.add(horn((1.15 * math.cos(a), 1.15 * math.sin(a), 0), (1.25 * math.cos(a), 1.25 * math.sin(a) + .3, -.5), (.9 * math.cos(a), .9 * math.sin(a) + .9, -.7), (1.0 * math.cos(a + .3), 1.0 * math.sin(a + .3) + 1.7, -.9), .06, 9, 5), lambda p: mix((.08, .22, .3), ICEB, smooth(.8, 2.4, p.y)), .1, .3, glow=lambda p: smooth(.6, 2.4, p.y) * .9, flex=lambda p: max(0, .1 - p.z) * .5))
+    m.done(.6, 16)
+
+def tick():
+    m = Model("tick"); c, g = veins(mottled(CHITIN, (.16, .05, .04), 3), LIME, 3, .08, 1.6)
+    m.add(fuse([ball((0, .22, .02), (.42, .5, .3), 3), ball((0, -.3, 0), (.28, .28, .2), 3)], .05, 3, .02, 4, 0, 1100), c, .6, .25, glow=g)
+    m.add(horn((.1, -.5, 0), (.34, -.72, 0), (.26, -.98, 0), (.04, -1.05, 0), .06, 7, 6), BONE, .3, .3, both=True); m.add(ball((.14, -.46, .13), .075, 2), LIME, 0, .3, glow=3, both=True)
+    for i in range(3): y = -.1 + i * .24; m.add(horn((.3, y, 0), (.62, y - .1, .28), (.82, y + .02, .12), (.92, y + .16, -.3), .05, 7, 5), CHITIN, .6, .3, flex=lambda p: max(0, abs(p.x) - .35) * .5, both=True)
+    m.done(.8, 16)
+
+def broodsac():
+    m = Model("brood"); rnd = random.Random(31); eggs = [(math.cos(i * 2.4) * .95 * math.sqrt(i / 13), math.sin(i * 2.4) * .95 * math.sqrt(i / 13), .3 + .55 * (1 - i / 13), rnd.uniform(.36, .52)) for i in range(13)]
+    c, g = veins(mottled(FLESH, (.12, .10, .04), 1.6), LIME, 1.4, .06, 1.4)
+    m.add(fuse([ball((0, 0, 0), (1.45, 1.35, .6), 4)] + [ball(e[:3], e[3] * .92) for e in eggs], .08, 4, .06, 2, .05, 5200), c, .15, .35, glow=g)
+    for x, y, z, r in eggs: m.add(ball((x * 1.04, y * 1.04, z + .12), r * .82, 3), lambda p: mix((.25, .42, .06), LIME, smooth(.6, 1.1, p.z)), 0, .12, glow=.75)
+    ringed(9, lambda a, i: m.add(horn((1.2 * math.cos(a), 1.2 * math.sin(a), 0), (1.9 * math.cos(a), 1.9 * math.sin(a), .2), (2.1 * math.cos(a + .3), 2.1 * math.sin(a + .3), -.2), (2.0 * math.cos(a + .6), 2.0 * math.sin(a + .6), -.7), .16, 8, 7), mottled(FLESH, BONE, 1.5), .15, .4, flex=lambda p: max(0, math.hypot(p.x, p.y) - 1.4) * .3))
+    m.done(.9, 18)
+
+def crab():
+    m = Model("crab"); c, g = veins(mottled((.16, .05, .04), CHITIN, 1.4), (1, .25, .05), 1.2, .05, 1.6)
+    m.add(fuse([ball((0, .15, 0), (1.35, 1.05, .55), 4), ball((0, -.55, .05), (.85, .5, .4), 3)], .08, 3, .06, 2, .04, 3000), c, .4, .35, glow=g)
+    for i in range(4): y = -.75 + i * .48; w = [1.0, 1.5, 1.55, 1.1][i]; m.add(plate([(0, y - .34, .08), (w * .6, y - .24, 0), (w, y + .08, -.34), (w * .7, y + .46, -.2), (0, y + .36, .06), (-w * .7, y + .46, -.2), (-w, y + .08, -.34), (-w * .6, y - .24, 0)], [.42, .62, .62, .46][i], .16, .05), mix((.30, .09, .05), GUNMETAL, i / 6), .75, .28, sharp=30)
+    for x in (.25, .62): m.add(horn((x, -.7, .1), (x, -.95, .4), (x * 1.1, -1.05, .5), (x * 1.15, -1.1, .55), .06, 6, 6, .05), CHITIN, .4, .4, both=True); m.add(ball((x * 1.15, -1.12, .58), .1, 2), AMBER, 0, .3, glow=2.8, both=True)
+    m.add(fuse([ball((1.55, -.75, 0), (.55, .5, .36), 3), ball((1.35, -.3, 0), (.32, .5, .26), 3)], .07, 3, .03, 2, 0, 900), c, .5, .3, glow=g, both=True)
+    for s in (-1, 1): m.add(horn((1.55 + s * .3, -1.0, 0), (1.55 + s * .75, -1.35, 0), (1.55 + s * .5, -1.85, 0), (1.55 + s * .06, -1.95, 0), .2, 9, 8), lambda p: mix((.30, .09, .05), BONE, smooth(-1.2, -1.8, p.y)), .5, .3, both=True)
+    for i in range(3): y = .1 + i * .4; m.add(horn((1.1, y, 0), (1.9, y + .1, .5), (2.2, y + .4, .2), (2.4, y + .6, -.6), .13, 8, 6), CHITIN, .6, .3, flex=lambda p: max(0, abs(p.x) - 1.2) * .2, both=True)
+    m.done(.9, 18)
+
+def leech():
+    m = Model("leech"); N = 26; ys = [-1.35 + 2.9 * i / (N - 1) for i in range(N)]; rad = [(.42 + .34 * math.sin(math.pi * min(1, i / (N - 1) * 1.15)) ** .8) * (1 + .07 * math.sin(i * 2.2)) * (1 - .75 * (i / (N - 1)) ** 4) for i in range(N)]
+    glowb = lambda p: max(0, math.sin((p.y + 1.35) * 8.2)) ** 8 * smooth(-.1, .4, p.z)
+    m.add(tube([(0, y, .05 * math.sin(y * 3)) for y in ys], rad, 18), lambda p: mix(mottled((.20, .02, .04), (.08, .02, .05), 2)(p), (1, .08, .05), glowb(p)), .25, .12, glow=lambda p: glowb(p) * 1.5, flex=lambda p: max(0, p.y + .3) * .22)
+    m.add(torus((0, -1.36, 0), .4, .1, n=22), FLESH, .2, .25); m.add(ball((0, -1.3, 0), (.36, .12, .36), 3), (.02, 0, 0), 0, .2)
+    for k, (R, q) in enumerate(((.33, 14), (.2, 9))): ringed(q, lambda a, i: m.add(horn((R * math.cos(a), -1.38, R * math.sin(a)), (R * .95 * math.cos(a), -1.55, R * .95 * math.sin(a)), (R * .7 * math.cos(a), -1.62, R * .7 * math.sin(a)), (R * .45 * math.cos(a), -1.6, R * .45 * math.sin(a)), .045, 5, 5), PALE, .2, .3))
+    m.done(.8, 16)
+
+def wraith():
+    m = Model("wraith"); veil = lambda p: mix((.015, .02, .04), VIOLET, smooth(.4, 2.6, p.y) * .8)
+    m.add(fuse([ball((0, -.35, .1), (.5, .62, .42), 4), ball((0, .25, .05), (.62, .7, .34), 3)], .06, 4, .05, 2.4, .03, 2200), lambda p: mix((.03, .035, .06), PALE, smooth(-.35, -.8, p.y)), .3, .3)
+    for s in (-1, 1): m.add(ball((s * .2, -.86, .2), (.12, .09, .09), 2), VIOLET, 0, .2, glow=3.4)
+    m.add(horn((.28, -.7, -.05), (.42, -1.15, -.1), (.3, -1.4, -.1), (.1, -1.5, -.05), .1, 8, 6), PALE, .3, .3, both=True)
+    for i in range(6): x = .12 + i * .2; L = 2.9 - i * .28; m.add(plate([(x - .1, .1, 0, 1), (x + .12, .1, 0, 1), (x * 1.7 + .12, L * .55, .1, .5), (x * 1.9, L, -.1, .2), (x * 1.6 - .1, L * .55, .08, .5)], .08 - i * .05, .04, 0), veil, .2, .35, glow=lambda p: smooth(.9, 2.7, p.y) * 1.1, flex=lambda p: max(0, p.y - .3) * .4, both=True)
+    m.add(horn((.4, -.1, 0), (1.3, -.6, .3), (1.6, -1.3, .1), (1.2, -1.75, -.1), .13, 10, 7), lambda p: mix((.03, .035, .06), PALE, smooth(-.8, -1.6, p.y)), .3, .3, flex=lambda p: max(0, abs(p.x) - .7) * .25, both=True); m.done(.8, 16)
+
+def lancer():
+    m = Model("lancer"); infect = lambda p: smooth(.05, .4, noise.noise(V(p) * 1.6 + V((2, 5, 1))))
+    skinc = lambda p: mix((.20, .23, .26), FLESH, infect(p))
+    m.add(loft([(-1.1, .16, .14, 0, 3), (-.5, .34, .26, 0, 4), (.3, .5, .34, .04, 4), (.95, .36, .28, .02, 4), (1.2, .2, .18, 0, 3)], 24), skinc, lambda p: .8 - .6 * infect(p), .35, sharp=35)
+    m.add(tube([(0, -.7, 0), (0, -1.75, 0)], [.17, .13], 16), GUNMETAL, .9, .25)
+    for y in (-1.05, -1.3, -1.55): m.add(torus((0, y, 0), .2, .04, n=20, m=6), (1, .1, .5), .2, .4, glow=1.7)
+    m.add(ball((0, -1.76, 0), (.12, .06, .12), 2), (1, .25, .6), 0, .2, glow=3)
+    m.add(plate([(.4, -.2), (1.35, -.75, .1, .6), (1.6, -.55, .12, .4), (1.3, .5, .06, .6), (.45, .75)], .05, .13, .03), skinc, .7, .35, sharp=30, both=True)
+    m.add(loft([(-.25, .13, .13, .08, 3), (.4, .17, .17, .08, 3), (.8, .1, .1, .08, 2)], 16, x=1.32), GUNMETAL, .9, .3, both=True); m.add(ball((1.32, .8, .08), .09, 2), AMBER, 0, .3, glow=2.4, both=True)
+    m.add(ball((0, -.15, .33), (.2, .28, .14), 3), (1, .12, .45), 0, .2, glow=2)
+    for i in range(6): a = i * 1.05; m.add(horn((.35 * math.cos(a), .4 + .3 * math.sin(a), .25), (.6 * math.cos(a), .7 + .4 * math.sin(a), .5), (.8 * math.cos(a), 1.2, .3), (.7 * math.cos(a), 1.7, .1), .07, 8, 5), FLESH, .2, .3, flex=lambda p: max(0, p.y - .7) * .3)
+    m.done(.9, 18)
+
+def seer():
+    m = Model("seer"); c, g = veins(mottled((.12, .05, .10), SHELL, 1.6), VIOLET, 1.3, .06, 1.6)
+    iris = lambda p: math.hypot(p.x, p.z - .1)
+    m.add(ball((0, -.05, .1), 1.05, 4), lambda p: mix(mix(mix((1, .85, .3), (.2, .75, .5), smooth(.1, .34, iris(p))), (.03, .05, .06), smooth(.36, .46, iris(p))), (.62, .54, .5), smooth(.46, .56, iris(p))) if p.y < 0 else FLESH, 0, .08, glow=lambda p: (1.6 if iris(p) < .4 else .03) if p.y < 0 else 0)
+    m.add(ball((0, -1.07, .1), (.09, .07, .3), 3), (.004, 0, 0), 0, .05)
+    sh = fuse([ball((0, .35, .12), (1.3, 1.1, 1.2), 4)], .09, 3, .06, 1.8, .05, 4200)
+    bm = bmesh.new(); bm.from_mesh(sh.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -.28 and math.hypot(v.co.x, (v.co.z - .1) * 1.45) < .95], context="VERTS"); bpy.data.objects.remove(sh); m.add(obj_from(bm), c, .35, .35, glow=g)
+    ringed(14, lambda a, i: m.add(horn((1.0 * math.cos(a), -.35, .1 + .8 * math.sin(a)), (1.2 * math.cos(a), -.75, .1 + 1.0 * math.sin(a)), (1.35 * math.cos(a), -1.0, .1 + 1.15 * math.sin(a)), (1.6 * math.cos(a), -1.1, .1 + 1.3 * math.sin(a)), .09, 7, 6), BONE, .3, .35))
+    for i in range(7): x = (i - 3) * .32; m.add(horn((x, 1.1, 0), (x * 1.4, 1.8, .1), (x * 1.8, 2.4, -.1), (x * 1.5, 3.1, 0), .13, 11, 6), lambda p: mix(FLESH, VIOLET, smooth(1.8, 3, p.y)), .2, .3, glow=lambda p: smooth(2.2, 3, p.y), flex=lambda p: max(0, p.y - 1.2) * .3)
+    m.done(.8, 18)
+
+def reaper():
+    m = Model("reaper"); c, g = veins(mottled(CHITIN, (.05, .06, .08), 2), (1, .12, .06), 1.5, .05, 2.0)
+    m.add(fuse([ball((0, -.5, .05), (.42, .6, .34), 3), ball((0, .2, .05), (.55, .7, .4), 3), ball((0, 1.0, 0), (.36, .7, .28), 3), ball((0, 1.8, 0), (.18, .5, .16), 3)], .06, 3, .04, 2.5, .03, 3000), c, .6, .25, glow=g)
+    m.add(plate([(0, -1.35, .02, .3), (.34, -.85), (.42, -.35, -.05), (0, -.15, .06), (-.42, -.35, -.05), (-.34, -.85)], .36, .12, .03), PALE, .35, .3, sharp=30)
+    for x in (.16, .3): m.add(ball((x, -.82 + x * .6, .4), .065, 2), (1, .1, .05), 0, .2, glow=3.5, both=True)
+    blade = [(.55, -.1, 0, 1), (1.2, -.55, .05, 1), (1.75, -1.35, .05, .7), (1.85, -2.35, 0, .2), (1.5, -1.5, .02, .3), (1.05, -.95, .03, .4), (.5, -.45, 0, .8)]
+    m.add(plate(blade, .1, .12, .02), lambda p: mix(CHITIN, PALE, smooth(-.4, -1.4, p.y)), .85, .14, sharp=30, both=True)
+    m.add(tube([(.62, -.42, .12), (1.1, -.85, .15), (1.52, -1.5, .14), (1.8, -2.25, .1)], [.025, .03, .025, .01], 5), (1, .15, .06), 0, .3, glow=2.6, both=True)
+    for i in range(3): y = .35 + i * .42; m.add(plate([(.3, y), (1.15 - i * .2, y + .35, .15, .5), (1.3 - i * .2, y + .85, .1, .2), (.35, y + .4)], .12, .05, .01), lambda p: mix(CHITIN, (.5, .05, .03), smooth(.6, 1.3, abs(p.x))), .6, .3, flex=lambda p: max(0, abs(p.x) - .4) * .3, sharp=30, both=True)
+    m.done(.9, 18)
+
+def tooth():
+    m = Model("tooth"); ob = tube([(0, 0, -5), (0, -.1, -2.5), (0, 0, 0), (0, .25, 1.6), (0, .7, 2.9), (0, 1.1, 3.7)], [1.35, 1.25, 1.05, .75, .38, .05], 18)
+    for v in ob.data.vertices: v.co += V((fbm(v.co * .9), fbm(v.co * .9 + V((7, 0, 0))), 0)) * .16
+    m.add(ob, lambda p: mix(mix((.30, .07, .07), (.52, .44, .32), smooth(-2.6, -.8, p.z + fbm(V(p) * 1.5) * .5)), (.72, .68, .58), smooth(.5, 3, p.z)), .05, .3, sharp=50)
+    ringed(7, lambda a, i: m.add(ball((1.25 * math.cos(a), 1.25 * math.sin(a), -2.7), (.6, .6, .8), 3), mottled((.3, .05, .07), FLESH, 1.5), .05, .25)); m.done(.9, 18)
+
+def queen():
+    m = Model("queen"); c, g = veins(mottled((.14, .07, .03), CHITIN, 1), (1, .5, .08), .8, .045, 1.8, lambda p: smooth(-.4, .4, p.z))
+    m.add(fuse([ball((0, -1.6, .2), (.95, 1.05, .75), 4), ball((0, -.2, .1), (1.35, 1.35, .95), 4), ball((0, 2.0, .1), (1.75, 1.9, 1.25), 4), ball((0, 4.1, 0), (1.15, 1.4, .85), 4), ball((0, 5.6, -.1), (.5, .9, .4), 3)], .11, 5, .1, 1.2, .07, 11000), c, .45, .28, glow=g)
+    for i in range(6): y = .7 + i * .72; r = [1.5, 1.8, 1.8, 1.55, 1.25, .95][i]; m.add(torus((0, y, .1), r * .98, .13, n=36, m=8), BRONZE, .8, .28)
+    ringed(9, lambda a, i: m.add(horn((.55 * math.cos(a) * (1 if math.sin(a) > -.3 else .6), -1.7, .75 + .2 * math.sin(a)), (.8 * math.cos(a), -1.6, 1.5), (1.1 * math.cos(a), -1.2, 2.0 + .3 * math.sin(a)), (1.5 * math.cos(a), -.9, 2.5 + .4 * math.sin(a)), .13, 8, 7), (.75, .45, .12), .9, .2))
+    m.add(horn((.4, -2.3, .1), (1.2, -3.0, .1), (1.0, -3.9, 0), (.15, -4.1, 0), .26, 12, 9), lambda p: mix(BRONZE, BONE, smooth(-2.8, -3.7, p.y)), .5, .28, both=True)
+    for x, y, z, r in ((.45, -2.3, .55, .2), (.72, -1.95, .6, .15), (.2, -2.5, .6, .11)): m.add(ball((x, y, z), r, 3), (1, .55, .1), 0, .2, glow=3, both=True)
+    wing = lambda p: mix((.10, .05, .02), (1, .42, .06), smooth(1.5, 5, abs(p.x)))
+    m.add(plate([(.9, -.5), (3.2, -2.1, .9, .5), (5.6, -1.9, 1.3, .25), (5.2, -.4, 1.1, .3), (3.0, .6, .5, .6), (1.0, .5)], .7, .09, .02), wing, .5, .25, glow=lambda p: smooth(2.8, 5.6, abs(p.x)) * .8, flex=lambda p: max(0, abs(p.x) - 1) * .22, sharp=30, both=True)
+    m.add(plate([(.9, .4), (2.8, .6, .4, .5), (4.4, 1.9, .6, .25), (3.7, 2.9, .5, .3), (2.2, 1.9, .3, .6), (1.0, 1.2)], .5, .08, .02), wing, .5, .25, glow=lambda p: smooth(2.4, 4.4, abs(p.x)) * .8, flex=lambda p: -max(0, abs(p.x) - 1) * .2, sharp=30, both=True)
+    for i in range(3): y = -.9 + i * .55; m.add(horn((1.0, y, 0), (2.4, y - .8, .9), (3.0, y - 1.0, .2), (3.1, y - 1.7, -1.2), .2, 11, 8), CHITIN, .6, .3, flex=lambda p: max(0, abs(p.x) - 1.4) * .12, both=True)
+    m.done(.9, 18)
+
+def hafgufa():
+    # a mouth about 26 wide, seen from the front and above
+    m = Model("hafgufa"); rnd = random.Random(77); lumps = [ball((0, 5.5, -1), (11, 6.5, 4.5), 4), ball((0, 11, -2), (8, 6, 3.5), 4)]
+    for s in (-1, 1): lumps += [ball((s * 8.5, 1.5, -.5), (4.2, 4.6, 3.2), 4), ball((s * 12, 5, -1.5), (3.5, 4.5, 2.4), 3), ball((s * 4.5, 3.5, 2.2), (3.2, 3, 2.2), 3)]
+    lumps.append(ball((0, 2.6, 2.4), (4.5, 3, 2.2), 4)); c, g = veins(mottled((.035, .06, .06), (.10, .045, .05), .32), LIME, .26, .03, 1.5, lambda p: smooth(-1, 2.5, p.z))
+    mouth = lambda p: 1 - smooth(5.2, 7.2, math.hypot(p.x * .82, (p.y + 3.2) * 1.25))
+    m.add(fuse(lumps, .3, 5, .55, .42, .28, 30000), lambda p: mix(c(p), (.16, .01, .02), mouth(p)), .3, .32, glow=lambda p: g(p) * (1 - mouth(p)))
+    m.add(tube([(7.4 * math.cos(a), -2.6 + 2.6 * math.sin(a), .4 + .5 * math.cos(a * 2)) for a in (math.pi * (-.12 + 1.24 * i / 30) for i in range(31))], [.95 + .15 * math.sin(i * 1.7) for i in range(31)], 12), mottled((.24, .04, .05), FLESH, .8), .15, .22)
+    for row, (R, q, L) in enumerate(((7.1, 19, 2.6), (5.6, 15, 2.1), (4.2, 11, 1.7))):
+        for i in range(q):
+            a = math.pi * (-.05 + 1.1 * i / (q - 1)); o = V((math.cos(a), math.sin(a) * .42, 0)); b = V((0, -2.4 + row * .5, -.2 - row * .5)) + o * R; k = L * rnd.uniform(.8, 1.2)
+            m.add(horn(b, b + V((0, -.2, k * .5)) - o * .1, b + V((0, -.6, k * .8)) - o * k * .3, b + V((0, -.9, k * .85)) - o * k * .75, .36 - row * .06, 8, 7), lambda p: mix((.3, .12, .08), PALE, smooth(.1, 1.2, p.z + row * .5)), .1, .28)
+    m.add(ball((0, -.9, -1.6), (5.4, 1.9, .9), 4), lambda p: mix((.5, .06, .03), (.02, 0, 0), smooth(.5, 3.6, abs(p.x))), 0, .3, glow=lambda p: .8 * (1 - smooth(.3, 3.4, abs(p.x))))
+    for i in range(9): x = (i - 4) * 2.1; m.add(horn((x, 5.5 - abs(i - 4) * .3, 3.2 - abs(i - 4) * .35), (x * 1.05, 6.4, 5.0), (x * 1.15, 8.2, 5.8), (x * 1.25, 10.5, 5.2), .62, 10, 9), mottled((.12, .13, .12), PALE, .5), .2, .4)
+    for i in range(40): a = rnd.uniform(0, 3.14); r = rnd.uniform(.55, 1); p = (12 * r * math.cos(a), 3 + 9 * r * math.sin(a), 0); z = 3.6 * math.sqrt(max(0, 1 - r * r)) + .6; m.add(ball((p[0], p[1], z), rnd.uniform(.12, .34), 2), LIME, 0, .3, glow=1.7)
+    for i in range(8): s = -1 if i % 2 else 1; k = i // 2; m.add(horn((s * (9 + k * 1.5), 4 + k * 2, 0), (s * (14 + k), 3 + k * 2.6, 2.5), (s * (17 + k), 6 + k * 3, 1), (s * (16 + k * 2), 11 + k * 3, -2), .95, 16, 10), mottled((.035, .06, .06), FLESH, .5), .25, .3, flex=lambda p: max(0, abs(p.x) - 11) * .12)
+    m.done(.95, 16)
+    m = Model("hafeye"); r = lambda p: math.hypot(p.x, p.z)
+    m.add(ball((0, 0, 0), 1.0, 4), lambda p: mix(mix((1, .95, .4), LIME, smooth(0, .34, r(p))), (.10, .12, .03), smooth(.42, .72, r(p))), 0, .1, glow=lambda p: 1.9 - 1.85 * smooth(.38, .7, r(p))); m.add(ball((0, -.95, 0), (.62, .1, .1), 3), (.003, 0, 0), 0, .05)
+    m.add(torus((0, -.35, 0), .98, .22, n=30, m=9), mottled((.035, .06, .06), FLESH, 1.5), .2, .25); ringed(10, lambda a, i: m.add(horn((1.05 * math.cos(a), -.4, 1.05 * math.sin(a)), (1.4 * math.cos(a), -.7, 1.4 * math.sin(a)), (1.6 * math.cos(a), -1, 1.6 * math.sin(a)), (1.65 * math.cos(a), -1.3, 1.65 * math.sin(a)), .13, 7, 6), PALE, .2, .3)); m.done(.6, 14)
+    m = Model("heart"); hc, hg = veins(mottled((.42, .03, .03), (.18, .01, .03), 1), (1, .45, .1), .9, .10, 2.6)
+    m.add(fuse([ball((.35, .1, 0), (1.3, 1.5, 1.2), 4), ball((-.65, -.2, .2), (1.1, 1.2, 1.0), 4), ball((0, -1.0, 0), (.8, .9, .8), 3)], .09, 5, .08, 1.6, .06, 6000), hc, .1, .16, glow=hg, flex=.05)
+    for a, b, d, r in (((.5, 1.2, .5), (.9, 2.4, 1.2), (2.4, 3, 1), .4), ((-.6, .8, .6), (-1, 2.2, 1.3), (-2.6, 2.8, .8), .36), ((0, 1.3, .2), (0, 2.6, .5), (.2, 4, -.4), .45)): m.add(horn(a, V(a) + V((0, .6, .5)), b, d, r, 9, 10, r * .7), mottled((.36, .04, .05), FLESH, 1.5), .1, .2)
+    m.done(.8, 16)
+    m = Model("tentacle"); tc, tg = veins(mottled((.035, .06, .06), (.10, .045, .05), 1), LIME, .9, .05, 1.5)
+    m.add(fuse([ball((0, .2, 0), (1.0, 1.3, .75), 4), ball((0, -1.1, 0), (.75, 1.1, .5), 3), ball((0, 1.4, 0), (.7, .8, .6), 3)], .09, 4, .07, 1.5, .05, 3500), tc, .25, .28, glow=tg)
+    for s in (-1, 1):
+        for i in range(4): m.add(horn((s * (.7 - i * .06), -.2 - i * .55, 0), (s * 1.25, -.5 - i * .6, .1), (s * 1.2, -1.0 - i * .65, 0), (s * .8, -1.35 - i * .7, 0), .15, 8, 6), PALE, .2, .3)
+    m.add(horn((0, -1.9, 0), (0, -2.5, .1), (0, -3.0, .1), (0, -3.5, -.1), .4, 8, 8), PALE, .3, .25); ringed(6, lambda a, i: m.add(ball((.35 * math.cos(a), .25 + .5 * math.sin(a), .72), .13, 2), LIME, 0, .3, glow=2)); m.done(.9, 16)
+
+def places():
+    m = Model("shard"); rnd = random.Random(41)
+    for i in range(9):
+        a = rnd.uniform(0, 6.28); r = rnd.uniform(0, .8); d = V((math.cos(a) * .55, math.sin(a) * .55, rnd.uniform(.5, 1.2))).normalized(); L = rnd.uniform(1.3, 3.2); b = V((math.cos(a) * r, math.sin(a) * r, 0)); w = rnd.uniform(.25, .5)
+        m.add(tube([b - d * L * .5, b + d * L * .55, b + d * L], [w, w * .85, .02], 6), lambda p: mix((.05, .12, .18), (.45, .75, .95), smooth(.2, 3, p.z)), .2, .08, glow=lambda p: smooth(1.2, 3.2, p.z) * .12, sharp=20)
+    m.done(.7, 14)
+    m = Model("wreck"); rnd = random.Random(43); rust = lambda p: mix((.10, .11, .13), (.22, .08, .03), smooth(-.1, .4, fbm(V(p) * .8)))
+    m.add(loft([(-6, 1.1, .8, 0, 4), (-3.5, 1.7, 1.2, .1, 5), (0, 2.0, 1.4, .1, 5), (3, 1.7, 1.3, 0, 5), (4.2, 1.2, 1.0, 0, 4)], 28), rust, .7, .6, sharp=35)
+    for i in range(10): y = -5 + i * .95; m.add(torus((0, y, .1), 1.75 + .25 * math.sin(i), .1, n=20, m=5), (.13, .13, .14), .8, .5)
+    m.add(plate([(1.5, 1), (6.5, 3.2, .4, .5), (7.4, 4.8, .3, .4), (4.6, 4.2, .1, .6), (1.4, 3.4)], .1, .35, .08), rust, .7, .6, sharp=30); m.add(plate([(-1.5, .5), (-3.6, 1.4, 0, .8), (-3.2, 2.5, .2, .6), (-1.4, 2.6)], .1, .35, .08), rust, .7, .6, sharp=30)
+    for i in range(12): a = rnd.uniform(0, 6.28); b = V((1.6 * math.cos(a), rnd.uniform(3.2, 4.6), 1.1 * math.sin(a))); m.add(tube([b, b + V((rnd.uniform(-.8, .8), rnd.uniform(.8, 2.4), rnd.uniform(-.8, .8)))], [.07, .04], 5), (.12, .11, .11), .8, .5)
+    for i in range(4): m.add(ball((rnd.uniform(-1.2, 1.2), -4 + i * 1.7, 1.25), .13, 2), (1, .3, .1), 0, .4, glow=1.2)
+    m.done(.9, 14)
+    # a living whale, 60 long, head towards the player's heading (+Y)
+    m = Model("whale"); secs = [(30, .6, .5, .3, 2), (28.5, 2.6, 2.0, .2, 2.4), (25, 4.4, 3.6, 0, 2.6), (19, 5.6, 4.6, 0, 2.4), (11, 6.2, 5.0, 0, 2.2), (2, 5.8, 4.7, .1, 2.1), (-7, 4.4, 3.8, .3, 2), (-16, 2.6, 2.6, .5, 2), (-23, 1.3, 1.6, .6, 2), (-27, .8, .8, .6, 2)]
+    out = []; at = lambda i: secs[max(0, min(len(secs) - 1, i))]
+    for i in range(len(secs) - 1):
+        for k in range(6): t = k / 6; out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(at(i - 1), at(i), at(i + 1), at(i + 2))))
+    out.append(secs[-1]); line = lambda p: max(0, 1 - abs(p.z - .5 - .5 * math.sin(p.y * .16)) * 2.2) * (.35 + .65 * max(0, math.sin(p.y * 1.9))) * smooth(-26, -18, p.y)
+    grooves = lambda p: 1 - (.5 - .5 * math.sin(math.atan2(p.x, -p.z) * 14)) * smooth(-.3, -1.6, p.z) * smooth(-4, 4, p.y)
+    m.add(loft(out, 56), lambda p: mix(mix(mix((.05, .10, .14), (.34, .38, .38), smooth(1.2, -3.4, p.z)), (.02, .04, .06), .5 * (1 - grooves(p))), (.35, .9, 1), line(p)), .1, .42, glow=lambda p: line(p) * 1.5, flex=lambda p: max(0, 4 - p.y) ** 1.6 * .012)
+    fl = lambda p: max(0, 4 - p.y) ** 1.6 * .012
+    def fin(path, chord, thick, tone, flex, n=22):
+        # a rounded blade that follows a curve: centre, chord and thickness along the way
+        P = [V(p) for p in path]; b = lambda t: (1 - t) ** 3 * P[0] + 3 * (1 - t) ** 2 * t * P[1] + 3 * (1 - t) * t * t * P[2] + t ** 3 * P[3]; sec = []
+        for i in range(n):
+            t = i / (n - 1); c = b(t); d = (b(min(1, t + .02)) - b(max(0, t - .02))).normalized(); w = V((-d.y, d.x, 0)).normalized(); u = d.cross(w); r = chord * (1 - t ** 2.4 * .96) * (.72 + .5 * math.sin(math.pi * min(1, t * 1.25))); h = thick * (1 - t * .93)
+            sec.append([tuple(c + w * r * math.cos(a) + u * h * math.sin(a) * (.65 - .35 * math.cos(a))) for a in (2 * math.pi * q / 18 for q in range(18))])
+        m.add(rings(sec), tone, .1, .4, flex=flex, both=True)
+    fin(((.2, -26, .6), (3, -27, .7), (6.5, -28.5, .9), (9.5, -33, .5)), 2.6, .55, (.05, .10, .14), fl)
+    fin(((4.6, 13, -1.8), (8.5, 13.5, -3), (13, 8, -4.2), (16.5, -.5, -4.6)), 2.5, .75, lambda p: mix((.05, .10, .14), (.30, .36, .38), smooth(8, 16, abs(p.x))), lambda p: max(0, abs(p.x) - 6) * .14)
+    m.add(ball((5.05, 20.5, .3), (.35, .7, .5), 3), (.4, .9, 1), 0, .1, glow=2.2, both=True); m.add(ball((5.35, 20.5, .3), (.16, .28, .28), 2), (0, 0, 0), 0, .05, both=True); m.done(.7, 12)
+
 t0 = time.time()
 player(); spore(); wasp(); manta(); rocks(); polyp(); nautilus(); centipede(); boss(); scenery()
+urchin(); jelly(); tick(); broodsac(); crab(); leech(); wraith(); lancer(); seer(); reaper(); tooth(); queen(); hafgufa(); places()
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_attributes=True, export_materials="NONE",
                           export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_texcoords=False, export_animations=False)

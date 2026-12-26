@@ -14,22 +14,22 @@ export async function loadModels(): Promise<Models> {
   return out;
 }
 
-export interface SkinOptions { rim?: number; rimPower?: number; flap?: number; speed?: number; breathe?: number; glow?: number; dim?: number; instanced?: boolean }
+export interface SkinOptions { rim?: number | THREE.Color; rimPower?: number; flap?: number; /** How tight the ripple is: large animals need a small number. */ wave?: number; speed?: number; breathe?: number; glow?: number; dim?: number; instanced?: boolean }
 /** One physically based material that reads its look from the vertex data baked in Blender. */
 export function skin(o: SkinOptions = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   const inst = o.instanced ?? true;
   m.customProgramCacheKey = () => `skin-${inst}`;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: time, uRim: { value: new THREE.Color(o.rim ?? 0xff4a22) }, uRimPower: { value: o.rimPower ?? 0.9 }, uMotion: { value: new THREE.Vector3(o.flap ?? 1, o.speed ?? 6, o.breathe ?? 0.02) }, uGlow: { value: o.glow ?? 1 }, uDim: { value: o.dim ?? 1 } });
+    Object.assign(s.uniforms, { uTime: time, uRim: { value: o.rim instanceof THREE.Color ? o.rim : new THREE.Color(o.rim ?? 0xff4a22) }, uRimPower: { value: o.rimPower ?? 0.9 }, uMotion: { value: new THREE.Vector3(o.flap ?? 1, o.speed ?? 6, o.breathe ?? 0.02) }, uWave: { value: o.wave ?? 1 }, uGlow: { value: o.glow ?? 1 }, uDim: { value: o.dim ?? 1 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float aglow, ametal, arough, aflex; ${inst ? 'attribute vec2 iFx;' : ''}
-      uniform float uTime; uniform vec3 uMotion; varying vec3 vPbr; varying vec2 vFx;`)
+      uniform float uWave; uniform float uTime; uniform vec3 uMotion; varying vec3 vPbr; varying vec2 vFx;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vPbr = vec3(aglow, ametal, arough); vFx = ${inst ? 'iFx' : 'vec2(0.0)'};
       transformed *= 1.0 + uMotion.z * sin(uTime * 2.6 + vFx.y);
-      transformed.y += sin(uTime * uMotion.y + vFx.y + abs(position.x) * 0.7 + position.z * 0.9) * aflex * uMotion.x;
-      transformed.x += cos(uTime * uMotion.y * 0.6 + vFx.y + position.z * 1.3) * aflex * uMotion.x * 0.35;`);
+      transformed.y += sin(uTime * uMotion.y + vFx.y + (abs(position.x) * 0.7 + position.z * 0.9) * uWave) * aflex * uMotion.x;
+      transformed.x += cos(uTime * uMotion.y * 0.6 + vFx.y + position.z * 1.3 * uWave) * aflex * uMotion.x * 0.35;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vPbr; varying vec2 vFx; uniform vec3 uRim; uniform float uRimPower, uTime, uGlow, uDim;`)
       .replace('#include <opaque_fragment>', 'outgoingLight *= uDim;\n#include <opaque_fragment>')
