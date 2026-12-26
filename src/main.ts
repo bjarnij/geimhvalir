@@ -5,6 +5,7 @@ import { FIELD, STEP, World } from './game/world.ts';
 import { LEVELS } from './game/levels.ts';
 import { newLoadout, nextCost, type Loadout } from './game/upgrades.ts';
 import type { Input } from './game/types.ts';
+import { startTracking, trackLevel } from './track.ts';
 
 /** `wins` is also the shuffle: a level stays the same until you beat it, then comes back rearranged. `medals` are bits: 80% destroyed, all destroyed, untouched. */
 export interface Record_ { best: number; medals: number; wins: number }
@@ -30,7 +31,7 @@ const stage = (m: Mode) => { mode = m; view.staged = true; const l = LEVELS[save
 /** Living whales that swim beside you, late in the story. */
 const pod = () => ({ 14: 4, 19: 1, 20: 5 })[save.at] ?? 0;
 const act: Actions = {
-  launch() { sound.start(); sound.blip(); fresh(); const l = LEVELS[save.at - 1]; view.dress(l.theme, l.dark); mode = 'play'; view.staged = false; view.scenery.reset(l.zone); view.scenery.pod = pod(); sound.act = Math.floor((l.id - 1) / 5); sound.mood = 'play'; ui.playing(); immerse(); },
+  launch() { sound.start(); sound.blip(); fresh(); const l = LEVELS[save.at - 1]; view.dress(l.theme, l.dark); mode = 'play'; view.staged = false; view.scenery.reset(l.zone); view.scenery.pod = pod(); sound.act = Math.floor((l.id - 1) / 5); sound.mood = 'play'; ui.playing(); immerse(); trackLevel(l, 'started'); },
   map() { sound.start(); sound.blip(); if (mode === 'paused') bank(); sound.pause(false); fresh(); stage('map'); ui.map(save.at, reached(), save.levels, save.cash); },
   pick(n) { if (n > reached()) return; save.at = n; store(); sound.blip(); fresh(); stage('map'); ui.map(save.at, reached(), save.levels, save.cash); },
   next() { save.at = Math.min(LEVELS.length, save.at + 1); store(); act.map(); },
@@ -122,13 +123,13 @@ function tick(now: number) {
     slowmo = Math.max(0, slowmo - dt); const rate = slowmo > 0 ? 0.3 : 1; vdt = dt * rate; acc += vdt; let n = 0;
     while (acc >= STEP && mode === 'play') { acc -= STEP; world.step(pilot ? pilot(frameNo) : input()); frameNo++; events(); if (++n > 8) { acc = 0; break; } }
     if (mode === 'play') { view.scenery.zone = world.zone; const v = world.boss ? 6 : 15; view.scenery.speed += (v - view.scenery.speed) * dt; }
-    if (world.state === 'dead' || world.state === 'won') { endT += dt; if (endT > (world.state === 'dead' ? 2.4 : 0.6)) { const won = world.state === 'won'; bank(); const r = record(save.at), best = r.best; r.best = Math.max(best, world.score); save.best = Math.max(save.best, world.score);
+    if (world.state === 'dead' || world.state === 'won') { endT += dt; if (endT > (world.state === 'dead' ? 2.4 : 0.6)) { const won = world.state === 'won'; trackLevel(world.level, won ? 'won' : 'lost'); bank(); const r = record(save.at), best = r.best; r.best = Math.max(best, world.score); save.best = Math.max(save.best, world.score);
       if (won) { r.wins++; r.medals |= (world.kills >= world.total * 0.8 ? 1 : 0) | (world.kills >= world.total ? 2 : 0) | (world.hits === 0 ? 4 : 0); } store(); mode = 'results'; view.scenery.speed = 9; sound.mood = 'title'; ui.results(world, won, best, won && save.at < LEVELS.length); } }
     if (keys.has('KeyQ') || keys.has('KeyE')) { view.tuning.tilt = save.tilt = Math.min(1, Math.max(-0.45, view.tuning.tilt + (keys.has('KeyE') ? 1 : -1) * dt * 0.8)); store(); }
   } else if (mode === 'paused') vdt = 0;
   view.frame(world, mode === 'play' ? Math.min(1, acc / STEP) : 1, vdt); ui.update(world, dt);
 }
-requestAnimationFrame(tick);
+requestAnimationFrame(tick); startTracking();
 view.load().then(async () => {
   stage('title'); ui.title(save.cash);
   if (import.meta.env.DEV) { // handles for playtesting: ?autopilot, and rs.skip(seconds)

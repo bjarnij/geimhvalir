@@ -48,5 +48,7 @@ In development, add `?autopilot` to the address to watch it play itself, or in t
 ## Publishing
 Work happens on `develop`. Pushing to `main` tests the game, builds it and puts it online at https://bjarnij.github.io/geimhvalir/ (see `.github/workflows/deploy.yml`).
 
+The published game counts visits, and levels started, won and lost, with [GoatCounter](https://www.goatcounter.com), without cookies. `src/track.ts` holds the address: change or remove it if you publish your own version.
+
 ## License
 Copyright © 2026 Bjarni Þór Jónsson. Geimhvalir is free software under the [GNU Affero General Public License](LICENSE), version 3 or later: you may use, change and share it, but if you share a changed version, or let people play one online, you must offer them its source under the same license.
