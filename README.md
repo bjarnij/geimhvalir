@@ -44,3 +44,9 @@ The campaign has 20 levels in four acts. Each level brings something new to lear
 - `src/ui/` is the HUD and menus. `src/audio.ts` synthesises all sound and music.
 
 In development, add `?autopilot` to the address to watch it play itself, or in the console `rs.go(12)` to start a level and `rs.skip(150)` to jump ahead in it.
+
+## Publishing
+Work happens on `develop`. Pushing to `main` tests the game, builds it and puts it online at https://bjarnij.github.io/geimhvalir/ (see `.github/workflows/deploy.yml`).
+
+## License
+Copyright © 2026 Bjarni Þór Jónsson. Geimhvalir is free software under the [GNU Affero General Public License](LICENSE), version 3 or later: you may use, change and share it, but if you share a changed version, or let people play one online, you must offer them its source under the same license.
