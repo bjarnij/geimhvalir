@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import type { World } from '../game/world.ts';
+import { falloff, type World } from '../game/world.ts';
 import type { Enemy, EnemyKind, GameEvent, PickupKind } from '../game/types.ts';
 import { Crowd, loadModels, skin, time, type Models } from './models.ts';
 import { Bars, Beams, BOLT, CHARGE, Debris, FIRE, FLASH, HALO, ORB, Orbs, Particles, RING, SPARK } from './effects.ts';
@@ -22,7 +22,7 @@ export interface CameraTuning { zoom: number; tilt: number }
 export class View {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(52, 1, 0.1, 1500); scenery!: Scenery;
   mode: CameraMode = 'chase'; staged = true; tuning: CameraTuning = { zoom: 1, tilt: 0 }; scale = 1; fps = 60;
-  private composer: EffectComposer; private bloom: UnrealBloomPass; private crowds = new Map<EnemyKind | 'rock1' | 'rock2' | 'bossarm', Crowd>(); private particles = new Particles(); private orbs = new Orbs(520); private halos = new Orbs(260); private bars = new Bars(); private beams = new Beams(); private lances: { x: number; z: number; w: number; t: number }[] = []; private theme = ''; private dark = false; private shown = new WeakMap<Enemy, number>(); private debris!: Debris;
+  private composer: EffectComposer; private bloom: UnrealBloomPass; private crowds = new Map<EnemyKind | 'rock1' | 'rock2' | 'bossarm', Crowd>(); private particles = new Particles(); private orbs = new Orbs(1200); private halos = new Orbs(260); private bars = new Bars(); private beams = new Beams(); private lances: { x: number; z: number; w: number; t: number }[] = []; private theme = ''; private dark = false; private shown = new WeakMap<Enemy, number>(); private debris!: Debris;
   private ship = new THREE.Group(); private shipBody!: THREE.Mesh; private pods: THREE.Mesh[] = []; private flames: THREE.Mesh[] = []; private shield!: THREE.Mesh; private marker!: THREE.Mesh; private cockpit = new THREE.Group(); private shots!: THREE.InstancedMesh; private gems!: Crowd; private badges = new Map<PickupKind, THREE.Sprite[]>(); private fittings!: Fittings; private dais = new THREE.Group();
   /** What the ship is wearing. In the hangar, `bay` says which part of the screen to show it in. */
   loadout: Loadout = newLoadout(); private sun!: Record<'key' | 'back' | 'fill', THREE.DirectionalLight>; bay?: () => DOMRect | undefined; spin = 0; private yaw = 0.6;
@@ -109,6 +109,7 @@ export class View {
       case 'died': this.explode(e.x, e.z, 3.6, 0, 0, [0.4, 0.8, 1]); this.shake = 1.6; break;
       case 'pickup': { const c = PICKUP[e.kind]; p.emit(FLASH, e.x, 0, e.z, 0, 0, 0, 0.2, e.kind === 'crystal' ? 0.9 : 2.4, ...c); if (e.kind !== 'crystal') p.emit(RING, e.x, 0, e.z, 0, 0, 0, 0.5, 2.8, ...c); break; }
       case 'nova': p.emit(FLASH, e.x, 0, e.z, 0, 0, 0, 0.5, 26, 1, 0.75, 0.5); for (let i = 0; i < 4; i++) p.emit(RING, e.x, 0.1 * i, e.z, 0, 0, 0, 0.8 + i * 0.22, 46 - i * 6, 1, 0.55 - i * 0.08, 0.25); for (let i = 0; i < 130; i++) { const a = Math.random() * 6.283, v = 40 + Math.random() * 70; p.emit(SPARK, e.x, 0, e.z, Math.cos(a) * v, R() * 14, Math.sin(a) * v, 0.8, 0.09, 1, 0.6, 0.3); } this.shake = 1.2; break;
+      case 'fizzle': for (let i = 0; i < 4; i++) p.emit(SPARK, e.x, 0, e.z, R() * 14, R() * 8, R() * 14, 0.35, 0.06, 1, 0.2, 0.6); p.emit(FLASH, e.x, 0, e.z, 0, 0, 0, 0.25, 1.6, 1, 0.1, 0.5); break;
       case 'enemyfire': p.emit(FLASH, e.x, 0, e.z + 0.8, 0, 0, 0, 0.16, 2.4, 1, 0.08, 0.5); for (let i = 0; i < 7; i++) p.emit(SPARK, e.x, 0, e.z + 0.8, R() * 16, R() * 8, 3 + Math.random() * 10, 0.3, 0.05, 1, 0.1, 0.6); break;
       case 'lance': this.lances.push({ x: e.x, z: e.z, w: 0.55 + e.level * 0.12, t: 0 }); this.shake = Math.min(1.6, this.shake + 0.12); break;
       case 'beam': this.shake = Math.min(1.6, this.shake + 0.22); break;
@@ -151,10 +152,10 @@ export class View {
     for (const c of this.crowds.values()) c.end(); this.bars.end();
     // shots
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color(); let n = 0;
-    for (const s of w.shots) { if (n >= 700 || this.staged) break; const miss = s.type === 2; Q.setFromAxisAngle(Y, Math.atan2(s.vx, s.vz)); M4.compose(V.set(ix(s), 0, iz(s)), Q, miss ? S.set(0.12, 0.12, 0.4) : S.set(0.075, 0.075, s.type ? 0.6 : 0.85)); this.shots.setMatrixAt(n, M4); this.shots.setColorAt(n, miss ? C.setRGB(3, 1.4, 0.5) : s.type ? C.setRGB(0.3, 1.3, 1.5) : C.setRGB(0.55, 1.9, 2.9)); n++; if (miss && dt > 0) this.particles.emit(FIRE, ix(s), 0, iz(s), -s.vx * 0.1, 0, -s.vz * 0.1, 0.35, 0.34, 1, 0.35, 0.08); }
+    for (const s of w.shots) { if (n >= 700 || this.staged) break; const miss = s.type === 2; Q.setFromAxisAngle(Y, Math.atan2(s.vx, s.vz)); M4.compose(V.set(ix(s), 0, iz(s)), Q, miss ? S.set(0.12, 0.12, 0.4) : S.set(0.075, 0.075, s.type ? 0.6 : 0.85)); this.shots.setMatrixAt(n, M4); /* they fade as they weaken */ this.shots.setColorAt(n, (miss ? C.setRGB(3, 1.4, 0.5) : s.type ? C.setRGB(0.3, 1.3, 1.5) : C.setRGB(0.55, 1.9, 2.9)).multiplyScalar(falloff(s) ** 1.3)); n++; if (miss && dt > 0) this.particles.emit(FIRE, ix(s), 0, iz(s), -s.vx * 0.1, 0, -s.vz * 0.1, 0.35, 0.34, 1, 0.35, 0.08); }
     this.shots.count = n; this.shots.visible = n > 0; this.shots.instanceMatrix.needsUpdate = true; this.shots.instanceColor!.needsUpdate = true;
     for (const b of w.bullets) {
-      const bx = ix(b), bz = iz(b); this.orbs.add(bx, 0, bz, (b.big ? 0.88 : 1.12) * Math.min(1, 0.4 + b.age * 6), Math.abs(Math.sin(b.vx * 12.9 + b.vz * 78.2)), 0, 0, b.big ? ORB : BOLT, b.vx, b.vz);
+      const bx = ix(b), bz = iz(b); this.orbs.add(bx, 0, bz, (b.big ? 0.88 : 1.12) * Math.min(1, 0.4 + b.age * 6), Math.abs(Math.sin(b.vx * 12.9 + b.vz * 78.2)), b.fast ? 1 : 0, 0, b.big ? ORB : BOLT, b.vx, b.vz);
       if (Math.random() < dt * 11) this.particles.emit(SPARK, bx + R() * 0.4, R() * 0.3, bz + R() * 0.4, b.vx * 0.25 + R() * 3.5, R() * 3, b.vz * 0.25 + R() * 3.5, 0.3 + Math.random() * 0.4, 0.045, 1, 0.08, 0.55);
     }
     this.orbs.end();

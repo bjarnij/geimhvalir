@@ -5,7 +5,9 @@ import type { Loadout } from './upgrades.ts';
 
 export const STEP = 1 / 60;
 export const FIELD = { x: 11.5, near: 8.5, far: -13, spawn: -62 };
-const MAX_POWER = 3;
+const MAX_POWER = 3, SHOT_SPEED = 58;
+/** Guns bite hardest up close: full damage for the first stretch, then fading with the distance flown. Missiles and the lance keep their strength. */
+export const falloff = (s: Shot) => (s.type === 2 ? 1 : 1 - 0.6 * Math.min(1, Math.max(0, (s.age * SHOT_SPEED - 10) / 24)));
 
 interface Def { hp: number; r: number; score: number; cash: number; contact: number }
 export const DEFS: Record<EnemyKind, Def> = {
@@ -86,7 +88,7 @@ export class World {
     for (const e of [...this.enemies]) if (e.z > -45) this.damage(e, 45 * this.level.tough); this.scorched = false;
   }
   private shoot(x: number, z: number, a: number, dmg: number, type: 0 | 1 | 2) {
-    const v = type === 2 ? 20 : 58; this.shots.push({ x, y: 0, z, px: x, py: 0, pz: z, r: type === 2 ? 0.4 : 0.28, vx: Math.sin(a) * v, vz: -Math.cos(a) * v, dmg, age: 0, type, dead: false });
+    const v = type === 2 ? 20 : SHOT_SPEED; this.shots.push({ x, y: 0, z, px: x, py: 0, pz: z, r: type === 2 ? 0.4 : 0.28, vx: Math.sin(a) * v, vz: -Math.cos(a) * v, dmg, age: 0, type, dead: false });
   }
   podPositions(): [number, number][] {
     const p = this.player, n = this.loadout.pods, b = Math.sin(this.time * 2.2) * 0.25;
@@ -124,10 +126,16 @@ export class World {
   }
   ring(e: Enemy, n: number, speed: number, offset = 0) { for (let i = 0; i < n; i++) this.shot(e.x, e.z, offset + (i / n) * Math.PI * 2, speed, true); }
   /** angle 0 points straight at the player's side of the field */
-  shot(x: number, z: number, a: number, speed: number, big = false) {
-    const vx = Math.sin(a) * speed, vz = Math.cos(a) * speed; this.bullets.push({ x, y: 0, z, px: x, py: 0, pz: z, r: big ? 0.34 : 0.27, vx, vz, age: 0, big, dead: false });
+  shot(x: number, z: number, a: number, speed: number, big = false, fast = false) {
+    const vx = Math.sin(a) * speed, vz = Math.cos(a) * speed; this.bullets.push({ x, y: 0, z, px: x, py: 0, pz: z, r: big ? 0.34 : 0.27, vx, vz, age: 0, big, fast, dead: false });
   }
-  clear() { this.bullets = []; this.beams = []; }
+  /** A fast shot. `lead` 1 aims at where the player will be if they keep going, 0 at where they are. */
+  dart(e: Enemy, speed: number, lead = 1, off = 0) {
+    const p = this.player, t = (Math.hypot(p.x - e.x, p.z - e.z) / speed) * lead, x = Math.max(-FIELD.x, Math.min(FIELD.x, p.x + p.vx * t)), z = Math.max(FIELD.far, Math.min(FIELD.near, p.z + p.vz * t));
+    this.shot(e.x, e.z, Math.atan2(x - e.x, z - e.z) + off, speed, false, true);
+  }
+  /** Only for a nova, the end of a boss and docking. Anything else must leave shots flying, or they seem to vanish. */
+  clear() { for (const b of this.bullets) this.events.push({ type: 'fizzle', x: b.x, z: b.z }); this.bullets = []; this.beams = []; }
   /** `owner` makes the beam follow that enemy, and end with it. */
   beam(x: number, z: number, warn = 1, live = 0.6, w = 1.1, owner?: Enemy) { this.beams.push({ x, px: x, z, w, t: 0, warn, live, owner }); }
   private moveBeams() {
@@ -171,18 +179,19 @@ export class World {
         if (best) { let da = Math.atan2(best.x - s.x, -(best.z - s.z)) - a; da = Math.atan2(Math.sin(da), Math.cos(da)); a += Math.max(-7 * STEP, Math.min(7 * STEP, da)); }
         s.vx = Math.sin(a) * sp; s.vz = -Math.cos(a) * sp;
       }
-      s.x += s.vx * STEP; s.z += s.vz * STEP; if (s.z < -48 || Math.abs(s.x) > 22 || s.age > 3) s.dead = true;
+      s.x += s.vx * STEP; s.z += s.vz * STEP; if (s.z < -48 || Math.abs(s.x) > 34 || s.age > 3) s.dead = true;
     }
-    for (const b of this.bullets) { b.age += STEP; b.x += b.vx * STEP; b.z += b.vz * STEP; if (b.z > 14 || b.z < -50 || Math.abs(b.x) > 20) b.dead = true; }
+    for (const b of this.bullets) { b.age += STEP; b.x += b.vx * STEP; b.z += b.vz * STEP; if (b.z > 20 || b.z < -75 || Math.abs(b.x) > 46) b.dead = true; /* well outside every camera */ }
   }
   private collide() {
     const p = this.player;
     for (const s of this.shots) for (const e of this.enemies) {
       if (e.dead || s.dead || e.hidden > 0.5) continue;
       // sweep along z so fast shots cannot skip over thin targets
-      const r = s.r + e.r, z = Math.max(Math.min(s.z, s.pz), Math.min(Math.max(s.z, s.pz), e.z)); if (Math.abs(e.x - s.x) < r && (e.x - s.x) ** 2 + (e.z - z) ** 2 < r * r) { s.dead = true; this.events.push({ type: 'hit', x: s.x, z: z, heavy: s.type === 2, stopped: e.guard > 0 || e.invulnerable }); this.damage(e, s.dmg); }
+      const r = s.r + e.r, z = Math.max(Math.min(s.z, s.pz), Math.min(Math.max(s.z, s.pz), e.z)); if (Math.abs(e.x - s.x) < r && (e.x - s.x) ** 2 + (e.z - z) ** 2 < r * r) { s.dead = true; this.events.push({ type: 'hit', x: s.x, z: z, heavy: s.type === 2, stopped: e.guard > 0 || e.invulnerable }); this.damage(e, s.dmg * falloff(s)); }
     }
-    for (const b of this.bullets) if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.r + p.r) ** 2) { b.dead = true; this.hurt(b.big ? 14 : 12); if (p.dead) return; }
+    // while the ship cannot be hurt, shots fly on through it; only a shield soaks them up
+    for (const b of this.bullets) if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 < (b.r + p.r) ** 2 && (p.mercy <= 0 || p.shield > 0)) { b.dead = true; this.hurt(b.big ? 16 : 14); if (p.dead) return; }
     for (const e of this.enemies) if (!e.dead && e.hidden < 0.3 && (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < (e.r * 0.85 + p.r) ** 2) { this.hurt(DEFS[e.kind].contact); this.damage(e, 6 * STEP * 10); if (p.dead) return; }
   }
   private movePickups() {
@@ -205,7 +214,10 @@ export class World {
   boom(x: number, z: number, size: number) { this.events.push({ type: 'explode', x, z, size, kind: 'bossclaw', vx: 0, vz: 0 }); }
   private runBoss() {
     const b = this.boss; if (!b) return; const e = b.lead;
-    if (!b.dying) { if (!b.step(this)) return; b.dying = true; this.clear(); this.pull = 0; for (const o of [...this.enemies]) if (!o.dead && o !== e) { o.onDeath = undefined; o.invulnerable = false; o.guard = o.hidden = 0; this.damage(o, 1e9); } this.events.push({ type: 'bossphase', phase: 3 }); if (!this.enemies.includes(e)) { e.dead = false; this.enemies.push(e); } e.invulnerable = true; e.fire = null; }
+    if (!b.dying) {
+      // between its own attacks a boss snaps darts at you: one where you are, one where you are heading
+      const every = Math.round((2.5 - 1.1 * this.level.d) * 60); if (b.t > 6.5 && this.steps % every === 0 && e.z < this.player.z - 6) { const v = 19 * (1 + 0.2 * this.level.d); this.dart(e, v, 0); this.dart(e, v, 1); if (this.level.d > 0.5) this.dart(e, v, 0.5); this.events.push({ type: 'enemyfire', x: e.x, z: e.z }); }
+      if (!b.step(this)) return; b.dying = true; this.clear(); this.pull = 0; for (const o of [...this.enemies]) if (!o.dead && o !== e) { o.onDeath = undefined; o.invulnerable = false; o.guard = o.hidden = 0; this.damage(o, 1e9); } this.events.push({ type: 'bossphase', phase: 3 }); if (!this.enemies.includes(e)) { e.dead = false; this.enemies.push(e); } e.invulnerable = true; e.fire = null; }
     // death throes: it shakes, burns and falls away
     b.deadT += STEP; if (Math.floor(b.deadT * 9) !== Math.floor((b.deadT - STEP) * 9) && b.deadT < 3) this.boom(e.x + (this.rnd() - 0.5) * e.r * 3.5, e.z + (this.rnd() - 0.5) * e.r * 2.6, 1.5 + this.rnd() * 1.5);
     e.tilt = Math.sin(b.deadT * 23) * 0.04; e.y = -b.deadT * b.deadT * 0.6;

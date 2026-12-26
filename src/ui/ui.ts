@@ -60,7 +60,8 @@ export class UI {
           ${row(`${pair(pad('camera'), 'Switch')}${pair(icon('pinch', 'big'), 'Zoom')}`, 'Camera', 'Fly from behind, from above or from the cockpit.')}
           ${row(pad('pause'), 'Pause', 'Music and sound switches are here too.')}</ul>
       </section><section><ul>
-          ${row('<span class="shot bolt"></span><span class="shot orb"></span>', 'Dodge', 'Everything magenta is enemy fire. Protect the small ring in the middle of your ship: shots pass through the wings.')}
+          ${row('<span class="shot bolt"></span><span class="shot orb"></span><span class="shot dart"></span>', 'Dodge', 'Everything magenta is enemy fire. Thin red darts are fast and aim where you are heading. Protect the small ring in the middle of your ship: shots pass through the wings.')}
+          ${row(icon('cannon', 'big'), 'Get close', 'Your guns lose power with distance. Missiles and the lance do not.')}
           ${row('<span class="shot ray"></span>', 'Beams', 'A thin line shows where a beam is about to burn. Leave the line.')}
           ${row(icon('gem', 'gem big'), 'Crystals', 'Spend them on your ship in the hangar. You keep them even if you lose.')}
           ${row(find('power', 'ice'), 'Gun power', 'Three levels. Every hit you take costs one.')}

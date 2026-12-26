@@ -2,7 +2,7 @@ import { level } from '../waves.ts';
 import { brood, champion, fan, hail, rings, spiral, whip } from '../bosses.ts';
 
 /** New: wraiths, and hardly any light to see them by. */
-export default level({ id: 9, name: 'Myrkur', meaning: 'Darkness', line: 'Past the wreck the stars go out. Trust your lamp, and what glows.', after: 'It is not dark because the stars are gone. Something is in front of them.', theme: 'abyss', zone: 'open', dark: true, edge: 1.08 }, b => {
+export default level({ id: 9, name: 'Myrkur', meaning: 'Darkness', line: 'Past the wreck the stars go out. Trust your lamp, and what glows.', after: 'It is not dark because the stars are gone. Something is in front of them.', theme: 'abyss', zone: 'open', dark: true, edge: 1.03 }, b => {
   b.say('Myrkur'); b.spores(7, 'power'); b.wraiths(1); b.wasps('swoop', 9, 'crystal', 0); b.wraiths(2, 'repair'); b.jellies(4, 'power'); b.ticks(16, 5, 'shield'); b.wraiths(2, 'bigcrystal'); b.lancers(2, 'crystal'); b.urchins(8, 'power');
   b.wraiths(3, 'repair', 8); b.crabs(3, 'crystal'); b.wasps('hook', 9, 'power', 0); b.wraiths(3, 'bigcrystal', 8); b.dock('ribs');
   b.say('No stars'); b.wraiths(3, 'power', 5); b.ticks(18, 5, 'crystal'); b.lancers(3, 'repair', 5); b.jellies(5, 'shield'); b.wraiths(4, 'bigcrystal', 7); b.wasps('weave', 10, 'power', 0); b.centipede(18, 'crystal', b.side(), 15, 6); b.wraiths(3, 'nova', 5);

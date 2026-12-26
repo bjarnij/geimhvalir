@@ -5,7 +5,7 @@ import { gnawer } from '../bosses.ts';
 
 const { swoop: SWOOP, loop: LOOP, cross: CROSS, snake: SNAKE } = SHAPES as Record<Shape, [number, number][]>;
 /** The first level is written by hand to the second: it has to teach everything. */
-export default level({ id: 1, name: 'Hvalreki', meaning: 'The stranding', line: 'A dead whale has drifted in. Clear out what hatched in it, and the settlement lives another year.', after: 'This whale did not die of old age.', theme: 'ember', zone: 'open', edge: 0.8 }, b => {
+export default level({ id: 1, name: 'Hvalreki', meaning: 'The stranding', line: 'A dead whale has drifted in. Clear out what hatched in it, and the settlement lives another year.', after: 'This whale did not die of old age.', theme: 'ember', zone: 'open', edge: 0.68 }, b => {
 const S = b.spawns, cues = b.cues; let group = 100;
 type Opt = Partial<Omit<Spawn, 'at' | 'kind' | 'x' | 'move'>>;
 const add = (at: number, kind: EnemyKind, x: number, move: Move, o: Opt = {}) => { S.push({ at, kind, x, move, ...o }); };

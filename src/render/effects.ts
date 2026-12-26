@@ -52,14 +52,17 @@ export class Orbs {
       uniforms: { uTime: time }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       // Bolts and orbs trail a tail along the way they appear to move on screen, and never shrink below a readable size.
       vertexShader: `attribute vec4 aP,aK; attribute vec2 aV; varying vec2 vUv; varying vec4 vK; varying float vTail; void main(){ vK=aK; vec4 mv=viewMatrix*vec4(aP.xyz,1.); float s=aP.w; vec2 dir=vec2(1.,0.); vTail=0.;
-        if(aK.w<.5||(aK.w>1.5&&aK.w<2.5)){ s=max(s,-mv.z*.0165); vec3 vel=(viewMatrix*vec4(aV.x,0.,aV.y,0.)).xyz; vec3 q=mv.xyz-vel*.03; vec2 m=(mv.xy/mv.z-q.xy/min(q.z,-.1))*mv.z; float l=length(m); if(l>1e-4) dir=m/l; vTail=min(1.,l/max(.03*length(vel),1e-4))*(aK.w<.5?3.6:1.5); }
+        if(aK.w<.5||(aK.w>1.5&&aK.w<2.5)){ s=max(s,-mv.z*.0165); vec3 vel=(viewMatrix*vec4(aV.x,0.,aV.y,0.)).xyz; vec3 q=mv.xyz-vel*.03; vec2 m=(mv.xy/mv.z-q.xy/min(q.z,-.1))*mv.z; float l=length(m); if(l>1e-4) dir=m/l; vTail=min(1.,l/max(.03*length(vel),1e-4))*(aK.w<.5?3.6+aK.g*3.4:1.5); }
         vUv=vec2(mix(-1.-vTail,1.,position.x*.5+.5),position.y); mv.xy+=(dir*vUv.x+vec2(-dir.y,dir.x)*vUv.y)*s; gl_Position=projectionMatrix*mv; }`,
       fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec4 vK; varying float vTail; ${NOISE}
       vec3 plasma(float i){ return vec3(.32,.0,.75)*smoothstep(0.,.35,i)+vec3(.95,.0,.16)*smoothstep(.2,.65,i)+vec3(.9,.55,.35)*smoothstep(.8,1.15,i); } // violet, magenta, white-hot
       // a flame streaming backwards from the origin: noise tears it apart towards the tip
       float stream(vec2 p,float w,float t){ float k=clamp(-p.x/(.35+vTail),0.,1.); float n=vn(vec2(p.x*1.7+t*8.,p.y*2.6+vK.r*31.))*.62+vn(vec2(p.x*4.6+t*15.,p.y*6.+vK.r*57.))*.38; float y=abs(p.y+(n-.5)*.7*k)/(w*(1.-k*.72)); return max(0.,1.-y)*mix(1.,smoothstep(.25,.75,n+.22*(1.-k)),smoothstep(0.,.18,k))*(1.-k)*step(p.x,0.); }
       void main(){ vec2 p=vUv; float d=length(p), t=uTime+vK.r*9.; vec4 c=vec4(0.);
-        if(vK.w<.5){ // bolt: a white-hot needle in a torn plasma sheath
+        if(vK.w<.5&&vK.g>.5){ // dart: thin, long and white-hot, so the fast ones stand out
+          float i=max(max(0.,1.-length(vec2(p.x/.95,p.y/.24)))*step(0.,p.x),stream(p,.22,t)); float needle=exp(-p.y*p.y*300.)*smoothstep(-.6-vTail*.7,.3,p.x)*smoothstep(.85,.6,p.x); float glow=exp(-p.y*p.y*9.)*smoothstep(-vTail,.2,p.x)*smoothstep(1.,.5,p.x)*smoothstep(1.,.6,abs(p.y));
+          c=vec4(vec3(1.5,.12,.2)*i+vec3(2.6,1.9,1.5)*needle+vec3(.75,.04,.2)*glow*.45,min(.9,i+needle+glow*.4)); }
+        else if(vK.w<.5){ // bolt: a white-hot needle in a torn plasma sheath
           float flick=.9+.1*sin(t*47.); float nose=max(0.,1.-length(vec2(p.x/.92,p.y/.36)))*step(0.,p.x); float i=max(nose,stream(p,.36,t))*1.12*flick;
           float needle=exp(-p.y*p.y*420.)*smoothstep(-.3-vTail*.28,.25,p.x)*smoothstep(.74,.5,p.x); float glow=exp(-dot(p*vec2(p.x>0.?1.5:.55,2.),p*vec2(p.x>0.?1.5:.55,2.))*1.9)*smoothstep(1.,.6,abs(p.y));
           c=vec4(plasma(i)+vec3(1.9,1.3,1.2)*needle+vec3(.4,.0,.16)*glow*.3,min(.9,i*1.2+glow*.4)); }
@@ -74,7 +77,7 @@ export class Orbs {
     })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8;
   }
   begin() { this.n = 0; }
-  /** For CHARGE, `r` is how close the shot is, 0 to 1. For BOLT and ORB it is a random seed, so no two flicker alike. */
+  /** For CHARGE, `r` is how close the shot is, 0 to 1. For BOLT and ORB it is a random seed, so no two flicker alike, and `g` 1 turns a BOLT into a dart. */
   add(x: number, y: number, z: number, size: number, r: number, g: number, b: number, kind = BOLT, vx = 0, vz = 0) { if (this.n >= this.max) return; this.p.setXYZW(this.n, x, y, z, size); this.k.setXYZW(this.n, r, g, b, kind); this.v.setXY(this.n, vx, vz); this.n++; }
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; this.p.needsUpdate = this.k.needsUpdate = this.v.needsUpdate = true; }
 }

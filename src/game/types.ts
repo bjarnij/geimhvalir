@@ -21,7 +21,7 @@ export interface FirePattern { first: number; every: number; run: (w: World, e: 
 export interface Shot extends Body { vx: number; vz: number; dmg: number; age: number; type: 0 | 1 | 2 } // 0 cannon, 1 angled/pod, 2 missile
 /** A line of fire down the lane: harmless while it warns, deadly while it lives. */
 export interface Beam { x: number; px: number; z: number; w: number; t: number; warn: number; live: number; owner?: Enemy }
-export interface Bullet extends Body { vx: number; vz: number; age: number; big: boolean }
+export interface Bullet extends Body { vx: number; vz: number; age: number; big: boolean; /** A dart: fast, and aimed at where you are heading. */ fast: boolean }
 export interface Pickup extends Body { kind: PickupKind; vx: number; vz: number; age: number; value: number }
 export interface Player extends Body {
   vx: number; vz: number; bank: number; hull: number; maxHull: number; power: number; novas: number;
@@ -35,7 +35,7 @@ export type GameEvent =
   | { type: 'explode'; x: number; z: number; size: number; kind: EnemyKind; vx: number; vz: number }
   | { type: 'hurt'; x: number; z: number; amount: number } | { type: 'blocked'; x: number; z: number } | { type: 'died'; x: number; z: number }
   | { type: 'pickup'; kind: PickupKind; x: number; z: number; value: number }
-  | { type: 'nova'; x: number; z: number } | { type: 'enemyfire'; x: number; z: number }
+  | { type: 'nova'; x: number; z: number } | { type: 'fizzle'; x: number; z: number } | { type: 'enemyfire'; x: number; z: number }
   | { type: 'message'; title: string } | { type: 'dock' } | { type: 'bossin' } | { type: 'bossphase'; phase: number } | { type: 'win' };
 
 export interface Input { x: number; z: number; nova: boolean; target?: { x: number; z: number } }

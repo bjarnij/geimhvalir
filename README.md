@@ -18,6 +18,8 @@ The campaign has 20 levels in four acts. Each level brings something new to lear
 ## How the difficulty works
 - Creatures get tougher and hit harder each level, faster than you can earn upgrades by skill alone. From about level 5 a bare ship does not last; the last levels need nearly everything in the hangar.
 - A level is scripted, and stays exactly the same until you beat it, so you can learn it. Beat it and it is reshuffled: waves mirrored, pickups moved, a few golden elites added. The balance stays the same.
+- Guns lose power with distance, down to 40%, so flying close pays off. Missiles and the lance keep their strength.
+- Thin red darts are fast and aim where you are heading. Enemy shots only disappear when a nova, a dock or the death of a boss clears them.
 - Levels can be replayed for crystals and medals. Aegis and Lance reach the hangar at levels 4 and 8.
 
 ## Running it

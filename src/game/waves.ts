@@ -148,11 +148,25 @@ function vary(l: Level, rnd: () => number) {
   }
 }
 
+/** Fires a dart instead of every `n`th volley. */
+const darts = (f: FirePattern, n: number, speed: number, pair: boolean): FirePattern => ({ ...f, run: (w, e, i) => { if (i % n !== n - 1) return f.run(w, e, i); w.dart(e, speed); if (pair) w.dart(e, speed, 0); } });
+const TIMED = new Set<EnemyKind>(['wraith', 'crab', 'seer', 'reaper', 'lancer', 'brood']);
+/** How eagerly creatures shoot, the same for every level: sooner, more often, some with darts, and fewer that never shoot. */
+function arm(l: Level) {
+  const v = 19 * (1 + 0.25 * l.d), quiet = 22 * (1 - l.d); let n = 0;
+  for (const s of l.spawns) {
+    const small = s.kind === 'wasp' || s.kind === 'spore'; if (small) n++;
+    if (s.fire && !TIMED.has(s.kind)) s.fire = { ...s.fire, first: s.fire.first * 0.8, every: s.fire.every * (l.id === 1 ? 0.8 : 0.68) };
+    else if (small && !s.fire && s.at > quiet && n % (l.d > 0.4 ? 2 : 3) === 0) s.fire = s.kind === 'wasp' ? { first: 1.2, every: 2.2, run: (w, e) => w.dart(e, v) } : aimed(1.9, 2.4, 10 * (1 + 0.34 * l.d));
+    if (s.fire && ['manta', 'centihead', 'nautilus', 'polyp'].includes(s.kind)) s.fire = darts(s.fire, 3, v, l.d > 0.3); else if (s.fire && s.kind === 'wasp' && n % 2) s.fire = darts(s.fire, 1, v, false);
+  }
+}
+
 export const LEVELS_TOTAL = 20;
 export function level(info: LevelInfo, script: (b: Builder) => void): LevelDef {
   const def: LevelDef = { ...info, build(seed = 0) {
     const d = (info.id - 1) / (LEVELS_TOTAL - 1), b = new Builder(d, random(info.id * 101 + seed * 7919), def.edge); script(b);
-    const l: Level = { ...info, spawns: b.spawns, cues: b.cues, length: b.t, d, tough: b.tough, bite: 1 + 1.2 * d, pay: 1 + 0.15 * d }; if (seed) vary(l, random(seed * 31 + info.id));
+    const l: Level = { ...info, spawns: b.spawns, cues: b.cues, length: b.t, d, tough: b.tough, bite: 1 + 0.75 * d, pay: 1 + 0.15 * d }; arm(l); if (seed) vary(l, random(seed * 31 + info.id));
     l.spawns.sort((x, y) => x.at - y.at); l.cues.sort((x, y) => x.at - y.at); return l;
   } }; return def;
 }

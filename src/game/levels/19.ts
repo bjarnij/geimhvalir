@@ -2,7 +2,7 @@ import { level } from '../waves.ts';
 import { beams, brood, champion, fan, gauntlet, hail, lance, ram, rings, spiral, whip } from '../bosses.ts';
 
 /** Down the throat. Three guardians, one after the other. */
-export default level({ id: 19, name: 'Kjafturinn', meaning: 'The maw', line: 'Lyngbakur holds the jaws open. He cannot hold them long. Go.', after: 'Nothing left between you and it.', theme: 'maw', zone: 'teeth', edge: .88 }, b => {
+export default level({ id: 19, name: 'Kjafturinn', meaning: 'The maw', line: 'Lyngbakur holds the jaws open. He cannot hold them long. Go.', after: 'Nothing left between you and it.', theme: 'maw', zone: 'teeth', edge: 0.69 }, b => {
   b.say('Kjafturinn'); const s = b.side(); b.wind(3 * s); b.wasps('swoop', 14, 'power', 0); b.gate(4 * s, 6, 11); b.reapers(3, 'crystal', 7); b.seers(3, 'repair', 8); b.wind(-3.5 * s); b.ticks(30, 5, 'power'); b.gate(-5 * s, 5.8, 11, 2.2); b.gate(2 * s, 5.8, 11); b.crabs(5, 'shield', 6); b.storm(14, 2, 3); b.leeches(5, 'bigcrystal', 5); b.lancers(5, 'power', 6);
   b.wind(0); b.wraiths(5, 'repair', 6); b.broods(5, 'crystal', 6); b.centipede(24, 'power', s, 13, 7); b.dock('teeth');
   b.say('Down the throat'); b.gate(-4 * s, 5.8, 11.5, 2); b.gate(4 * s, 5.8, 11.5, 2); b.gate(-4 * s, 5.8, 11.5, 3); b.reapers(4, 'power', 7); b.seers(3, 'crystal', 7); b.wind(4 * s); b.ticks(34, 6, 'repair', 4); b.crabs(6, 'power', 6); b.storm(16, 1.9, 3); b.wasps('hook', 15, 'shield', 0); b.leeches(6, 'crystal', 5); b.wind(-4 * s); b.gate(5 * s, 5.8, 11.5);

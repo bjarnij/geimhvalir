@@ -13,7 +13,7 @@ const helper = (w: World, kind: EnemyKind, x: number, z: number, move: Move, o: 
 // ------------------------------------------------------------------ attacks
 /** `run` is called every step with the frame number; `at` can take over where the boss is. */
 export interface Attack { dur: number; run?: (w: World, e: Enemy, f: number) => void; at?: (w: World, e: Enemy, t: number, home: { x: number; z: number }) => void }
-const sp = (w: World, v: number) => v * (1 + 0.25 * w.level.d);
+const sp = (w: World, v: number) => v * (1.08 + 0.25 * w.level.d);
 export const spiral = (arms: number, every = 9, twist = 0.29, speed = 7.2, dur = 4): Attack => ({ dur, run: (w, e, f) => { if (f % every === 0) for (let k = 0; k < arms; k++) w.shot(e.x, e.z, (f / every) * twist + (k * TAU) / arms, sp(w, speed), true); } });
 export const fan = (n: number, spread = 0.17, every = 42, speed = 11.5, dur = 3): Attack => ({ dur, run: (w, e, f) => { if (f % every === 0) w.aimed(e, sp(w, speed), n + ((f / every) % 2), spread); } });
 export const rings = (n: number, every = 55, speed = 7, dur = 3.4): Attack => ({ dur, run: (w, e, f) => { if (f % every === 0) w.ring(e, n, sp(w, speed), (f / every) * 0.5 * (TAU / n)); } });
@@ -42,13 +42,13 @@ export class Champion implements Boss {
   step(w: World) {
     const s = this.spec, t = (this.t += STEP), k = ease(t / 4.5); if (this.heads.every(h => h.dead)) return true;
     const hp = this.heads.reduce((a, h) => a + left(h), 0) / this.heads.length, phase = Math.min(s.phases.length - 1, Math.floor((1 - hp) * s.phases.length));
-    if (phase > this.phase) { this.phase = phase; w.clear(); w.events.push({ type: 'bossphase', phase }); const e = this.lead; w.drop(this.drops++ % 2 ? 'power' : s.gift ?? 'repair', e.x, e.z + 2, 0); for (const m of this.minds) { m.cur = undefined; m.pause = 1.1; m.bag = []; } }
+    if (phase > this.phase) { this.phase = phase; w.events.push({ type: 'bossphase', phase }); const e = this.lead; w.drop(this.drops++ % 2 ? 'power' : s.gift ?? 'repair', e.x, e.z + 2, 0); for (const m of this.minds) { m.cur = undefined; m.pause = 1.1; m.bag = []; } }
     this.heads.forEach((e, i) => {
       if (e.dead) return; const m = this.minds[i], pace = s.pace ?? 0.5, sway = s.sway ?? 6, off = i * Math.PI; e.invulnerable = t < 2.5;
       m.home.x = (s.heads[i].x ?? 0) * 0.35 + Math.sin(t * pace + off) * sway * k; m.home.z = -80 + ((s.z ?? -22) + 80) * k + Math.sin(t * 0.8 + off) * 1.4; s.each?.(w, e, phase);
       if (!m.cur?.at) { const c = 1 - Math.exp(-STEP * 4); e.x += t < 4.5 ? m.home.x - e.x : (m.home.x - e.x) * c; e.z += t < 4.5 ? m.home.z - e.z : (m.home.z - e.z) * c; e.tilt = -Math.cos(t * pace + off) * 0.12; }
       if (t < 4.5) return;
-      if (m.cur) { m.cur.at?.(w, e, m.f * STEP, m.home); m.cur.run?.(w, e, m.f); if (++m.f * STEP >= m.cur.dur) { m.cur = undefined; m.pause = (s.pause ?? 1) * (1 - 0.35 * w.level.d); e.fireAt = e.t + m.pause; } }
+      if (m.cur) { m.cur.at?.(w, e, m.f * STEP, m.home); m.cur.run?.(w, e, m.f); if (++m.f * STEP >= m.cur.dur) { m.cur = undefined; m.pause = (s.pause ?? 1) * (0.75 - 0.3 * w.level.d); e.fireAt = e.t + m.pause; } }
       else if ((m.pause -= STEP) <= 0) { if (!m.bag.length) { m.bag = [...s.phases[phase]]; for (let j = m.bag.length - 1; j > 0; j--) { const r = Math.floor(w.rnd() * (j + 1)); [m.bag[j], m.bag[r]] = [m.bag[r], m.bag[j]]; } } m.cur = m.bag.pop(); m.f = 0; e.fireAt = 1e9; }
     }); return false;
   }
@@ -60,14 +60,14 @@ export const gauntlet = (...make: ((w: World) => Boss)[]) => (w: World): Boss =>
   let cur = make[0](w), i = 0, rest = 0;
   return { t: 0, dying: false, deadT: 0, get lead() { return cur.lead; }, bar: () => cur.bar(), step(v) {
     this.t += STEP; if (rest > 0) { if ((rest -= STEP) <= 0) cur = make[i](v); return false; }
-    if (!cur.step(v)) return false; const e = cur.lead; v.clear(); v.boom(e.x, e.z, 5); if (++i >= make.length) return true; v.drop('repair', e.x, e.z, 0); v.drop(i % 2 ? 'shield' : 'nova', e.x + 2, e.z, 0); rest = 3; return false;
+    if (!cur.step(v)) return false; const e = cur.lead; v.boom(e.x, e.z, 5); if (++i >= make.length) return true; v.drop('repair', e.x, e.z, 0); v.drop(i % 2 ? 'shield' : 'nova', e.x + 2, e.z, 0); rest = 3; return false;
   } };
 };
 
 /** A leech that splits, and splits again. Won when every piece is gone. */
 export const splitter = (title: string, hp: number) => (w: World): Boss => {
   w.herald(title); const first = mk(w, 'leech', hp, { scale: 3.4, cash: 200 }); let all = [first]; const full = first.maxHp * 2.2; let lead = first; const beat = new Map<Enemy, number>();
-  const grow = (e: Enemy, left: number) => { e.onDeath = v => { if (!left) return; for (const s of [-1, 1]) { const c = mk(v, 'leech', 0, { scale: e.scale * 0.68, x: e.x + s * 1.5, z: e.z, cash: 60 }); c.hp = c.maxHp = e.maxHp * 0.42; c.counts = false; v.total--; c.x0 = s * (3 + 4 * v.rnd()); c.variant = c.id; grow(c, left - 1); all.push(c); } v.clear(); }; }; grow(first, 2);
+  const grow = (e: Enemy, left: number) => { e.onDeath = v => { if (!left) return; for (const s of [-1, 1]) { const c = mk(v, 'leech', 0, { scale: e.scale * 0.68, x: e.x + s * 1.5, z: e.z, cash: 60 }); c.hp = c.maxHp = e.maxHp * 0.42; c.counts = false; v.total--; c.x0 = s * (3 + 4 * v.rnd()); c.variant = c.id; grow(c, left - 1); all.push(c); } }; }; grow(first, 2);
   return { t: 0, dying: false, deadT: 0, get lead() { return lead; }, bar() { const k = Math.min(1, all.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0) / full + (first.dead ? 0 : 1 - 1 / 2.2)); return { l: k, r: k, open: true }; }, step(v) {
     const t = (this.t += STEP); all = all.filter(e => !e.dead || e === first); const live = all.filter(e => !e.dead); if (!live.length) return true; lead = live[0]; const calm = 0.7 + live.length * 0.3;
     for (const e of live) {
@@ -103,7 +103,7 @@ export const gnawer = (title: string, open: string, old = false) => (w: World): 
     body.z = -80 + 53 * k + Math.sin(t * 0.7) * 1.2; body.x = Math.sin(t * 0.42 * anger) * 4 * k; body.tilt = -Math.cos(t * 0.42 * anger) * 0.07; eye.x = body.x; eye.z = body.z + 3.1;
     for (const c of claws) if (!c.dead) { const s = c.variant, lunge = Math.max(0, Math.sin(t * 0.8 + (s > 0 ? Math.PI : 0)) - 0.55) * (t > 7 ? 1 : 0); c.x = body.x + s * (7.2 + Math.sin(t * 1.1 + s) * 0.9 - lunge * 5); c.z = body.z + 4 + Math.sin(t * 1.4 + s) * 0.8 + lunge * 27; c.rot = s * (-0.15 + Math.sin(t * 1.1) * 0.15); }
     const f = Math.round(t * 60); if (old && t > 8 && f % 330 === 0) for (const s of [-1, 0, 1]) v.beam(clamp(v.player.x + s * 6, 11.5), -60, 1.2, 0.5, 1.5);
-    if (phase === 1 && claws.every(c => c.dead)) { phase = 2; eye.invulnerable = false; eye.fire = core; eye.fireAt = eye.t + 1.5; v.clear(); v.events.push({ type: 'bossphase', phase: 2 }, { type: 'message', title: open }); v.drop('repair', body.x, eye.z + 2, 0); }
+    if (phase === 1 && claws.every(c => c.dead)) { phase = 2; eye.invulnerable = false; eye.fire = core; eye.fireAt = eye.t + 1.5; v.events.push({ type: 'bossphase', phase: 2 }, { type: 'message', title: open }); v.drop('repair', body.x, eye.z + 2, 0); }
     if (phase === 2) {
       if (eye.dead) return true; const n = Math.floor(eye.t / 7);
       if (n !== Math.floor((eye.t - STEP) / 7)) for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; helper(v, i < 2 ? (old ? 'urchin' : 'spore') : 'wasp', s * 9, -55 - i * 2, i < 2 ? drift(13) : path([[s * 16, -30], [s * 9, -18], [s * 2, -8], [-s * 8, 4], [-s * 14, 18]], 3.6)); }
@@ -116,7 +116,7 @@ export const gnawer = (title: string, open: string, old = false) => (w: World): 
 export const hafgufa = (title: string) => (w: World): Boss => {
   w.herald(title); const body = mk(w, 'hafgufa', 1e6, { cash: 0 }), arms = [0, 1, 2, 3].map(i => { const a = mk(w, 'tentacle', 190, { cash: 150 }); a.variant = i; return a; }), eyes: Enemy[] = []; let heart: Enemy | undefined, phase = 1, since = 0;
   body.invulnerable = true; body.counts = false; w.total--; const share = (l: Enemy[]) => ({ l: (left(l[0]) + left(l[l.length === 4 ? 1 : 2])) / 2, r: (left(l[l.length - 1]) + left(l[l.length - 2])) / 2, open: false });
-  const enter = (v: World, p: number, say: string) => { phase = p; since = 0; v.clear(); v.events.push({ type: 'bossphase', phase: 2 }, { type: 'message', title: say }); v.drop('repair', body.x, body.z + 9, 0); v.drop(p === 2 ? 'power' : 'shield', body.x + 3, body.z + 9, 0); };
+  const enter = (v: World, p: number, say: string) => { phase = p; since = 0; v.events.push({ type: 'bossphase', phase: 2 }, { type: 'message', title: say }); v.drop('repair', body.x, body.z + 9, 0); v.drop(p === 2 ? 'power' : 'shield', body.x + 3, body.z + 9, 0); };
   return { t: 0, dying: false, deadT: 0, lead: body, bar: () => (phase === 1 ? share(arms) : phase === 2 ? share(eyes) : { l: left(heart!), r: left(heart!), open: true }), step(v) {
     const t = (this.t += STEP), k = ease(t / 6), f = Math.round(t * 60); since += STEP; body.z = -95 + 61 * k + Math.sin(t * 0.5) * 1; body.x = Math.sin(t * 0.3) * 2 * k; body.tilt = Math.sin(t * 0.3) * 0.03; body.variant = phase === 3 ? 1 : 0;
     if (phase === 1) {
