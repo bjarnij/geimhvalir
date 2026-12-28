@@ -69,7 +69,7 @@ addEventListener('keydown', e => {
   if (mode !== 'play') return; keys.add(k); if (k.startsWith('Arrow') || k === 'Space') e.preventDefault();
   if (e.repeat) return; if (k === 'Space') nova = true; if (k === 'KeyC') nextCamera(); const d = ['Digit1', 'Digit2', 'Digit3'].indexOf(k); if (d >= 0) camera(MODES[d]);
 });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); sound.sleep(document.hidden); stale = true; }); addEventListener('resize', () => { stale = true; });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (mode === 'play' && !touching()) pause(); }); /* on a tablet, a stray system gesture takes the focus for a moment; really leaving hides the page */ document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); sound.sleep(document.hidden); stale = true; }); addEventListener('resize', () => { stale = true; });
 const canvas = view.renderer.domElement;
 // A mouse points at where to fly. A finger drags the ship from wherever it touches, so it never has to cover the ship; a second finger pinches to zoom.
 const reach = () => (FIELD.x * 2) / (Math.min(innerWidth, 560) * 0.72); // field units per pixel dragged
@@ -90,13 +90,15 @@ for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // Buttons on screen follow whatever was used last: fingers, or mouse and keys.
-const touch = (on: boolean) => document.documentElement.classList.toggle('touch', on);
+const touching = () => document.documentElement.classList.contains('touch'), touch = (on: boolean) => document.documentElement.classList.toggle('touch', on);
 touch(matchMedia('(pointer: coarse)').matches); addEventListener('pointerdown', e => touch(e.pointerType === 'touch'), true); addEventListener('keydown', () => touch(false), true);
 /** On a phone, fill the screen and keep it awake while flying. Both are optional: some browsers refuse. */
+/** An iPad leaves full screen when you swipe down, which is how you fly backwards, and a page cannot prevent it. */
+const ipad = /iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let awake: WakeLockSentinel | undefined;
 const immerse = () => {
   if (!document.documentElement.classList.contains('touch')) return;
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  if (!ipad && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   if (!awake || awake.released) navigator.wakeLock?.request('screen').then(l => { awake = l; }).catch(() => {});
 };
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (mode !== 'play') return; zoom(Math.exp(e.deltaY * 0.0012)); store(); }, { passive: false });

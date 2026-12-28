@@ -26,8 +26,8 @@ export class UI {
       <div class="pads"><button class="pad" data-pad="camera" aria-label="Switch camera">${icon('camera')}</button><button class="pad" data-pad="pause" aria-label="Pause">${icon('pause')}</button></div>
       <button class="pad bomb" data-pad="nova" aria-label="Fire nova">${icon('nova')}<span class="pips"></span></button></div>
     <div class="menu" id="menu"><div>${icon('ship', 'loading')}</div></div>`;
-    // act on touch down, not on release: a bomb cannot wait
-    this.root.querySelectorAll<HTMLElement>('.pad').forEach(b => { const go = () => (this.act[b.dataset.pad as keyof Actions] as () => void)(); b.addEventListener('pointerdown', e => { e.preventDefault(); go(); }); b.addEventListener('click', e => { if (e.detail === 0) go(); }); });
+    // A bomb cannot wait, so it goes off on touch down. The others need a real tap: a hand that brushes or rests on them does nothing.
+    this.root.querySelectorAll<HTMLElement>('.pad').forEach(b => { const go = () => (this.act[b.dataset.pad as keyof Actions] as () => void)(); let from: { id: number; x: number; y: number; t: number } | undefined; b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.dataset.pad === 'nova') go(); else from = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; }); b.addEventListener('pointerup', e => { const f = from; if (f?.id !== e.pointerId) return; from = undefined; if (Math.hypot(e.clientX - f.x, e.clientY - f.y) < 16 && e.timeStamp - f.t < 500) go(); }); b.addEventListener('pointercancel', () => { from = undefined; }); b.addEventListener('click', e => { if (e.detail === 0) go(); }); });
   }
   private menu(html: string, cls = '') { const m = $('#menu'); m.hidden = false; m.className = `menu ${cls}`; m.innerHTML = `<div>${html}</div>`; m.querySelectorAll<HTMLElement>('[data-do]').forEach(b => b.addEventListener('click', () => (this.act[b.dataset.do as keyof Actions] as () => void)())); $<HTMLElement>('.go', m)?.focus({ preventScroll: true }); }
   playing() { $('#menu').hidden = true; $('.hud').hidden = false; $('.pops').innerHTML = ''; (document.activeElement as HTMLElement | null)?.blur(); }
