@@ -100,7 +100,7 @@ export class World {
     p.gunT -= STEP; p.wingT -= STEP; p.missileT -= STEP; p.podT -= STEP;
     if (!L.wings) p.wingT = 0; if (!L.missiles) p.missileT = 0; if (!L.pods) p.podT = 0; // a gun bought mid-level must not fire everything it missed
     if (p.gunT <= 0) {
-      p.gunT += 0.125 / rate; const c = L.cannon, dmg = [1, 1.4, 1, 1.4, 1, 1.4, 1.75, 1.8, 2.4][c] * (1 + p.power * 0.2);
+      p.gunT += 0.125 / rate; const c = L.cannon, dmg = [1, 1.4, 1.15, 1.4, 1, 1.4, 1.75, 1.8, 2.4][c] * (1 + p.power * 0.2);
       const xs = c > 6 ? [-1.1, -0.75, -0.38, 0, 0.38, 0.75, 1.1] : c < 2 ? [-0.2, 0.2] : c < 4 ? [-0.42, 0, 0.42] : [-0.8, -0.4, 0, 0.4, 0.8];
       for (const x of xs) this.shoot(p.x + x, p.z - 1.5 + Math.abs(x) * 0.8, x * 0.03, dmg, 0);
       if (p.power >= 2) for (const s of [-1, 1]) this.shoot(p.x + s * 0.7, p.z - 0.8, s * 0.07, dmg, 0);

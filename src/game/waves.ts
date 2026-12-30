@@ -7,7 +7,7 @@ export type Theme = 'ember' | 'ice' | 'toxic' | 'blood' | 'abyss' | 'gold' | 'st
 export interface Spawn { at: number; kind: EnemyKind; x: number; z?: number; move: Move; fire?: FirePattern; drop?: PickupKind; scale?: number; group?: number; variant?: number; hp?: number; cash?: number; elite?: boolean; counts?: boolean; onDeath?: (w: World, e: Enemy) => void; fixed?: boolean }
 export type Cue = { at: number } & ({ cue: 'message'; title: string } | { cue: 'dock' } | { cue: 'boss'; make: (w: World) => Boss } | { cue: 'zone'; zone: Zone } | { cue: 'wind'; x: number } | { cue: 'do'; run: (w: World) => void });
 /** `line` is told before the level, `after` once it is won. */
-export interface LevelInfo { id: number; name: string; meaning: string; line: string; after: string; theme: Theme; zone: Zone; dark?: boolean; /** Fine tuning found with `pnpm bot curve`: above 1 is tougher and fires more often. */ edge?: number }
+export interface LevelInfo { id: number; name: string; meaning: string; line: string; after: string; theme: Theme; zone: Zone; dark?: boolean; /** Fine tuning found with `pnpm bot curve`: above 1 is tougher and fires more often. */ edge?: number; /** Pays this many times the usual crystals. */ rich?: number }
 export interface Level extends LevelInfo { spawns: Spawn[]; cues: Cue[]; length: number; d: number; tough: number; bite: number; pay: number }
 export interface LevelDef extends LevelInfo { build(seed?: number): Level }
 
@@ -162,11 +162,22 @@ function arm(l: Level) {
   }
 }
 
+/** The scripts say where a power-up fits; this decides how many really appear: one of `n`, always starting with the first. Repairs and shields are counted together. */
+const RARE: Partial<Record<PickupKind, number>> = { power: 4, repair: 3, shield: 3 };
+function thin(l: Level) {
+  const seen: Partial<Record<PickupKind, number>> = {}, gone = new Set<number>(), met = new Set<number>();
+  for (const s of [...l.spawns].sort((a, b) => a.at - b.at)) { const n = s.drop && RARE[s.drop]; if (!n || !s.group || met.has(s.group)) continue; met.add(s.group); const as = s.drop === 'shield' ? 'repair' : s.drop!, i = seen[as] ?? 0; seen[as] = i + 1; if (i % n) gone.add(s.group); }
+  for (const s of l.spawns) if (s.group && gone.has(s.group)) s.drop = undefined;
+}
+/** Only the last level of an act stops at the hangar on the way, to get ready for its boss. */
+const stops = (id: number) => id % 5 === 0;
+
 export const LEVELS_TOTAL = 20;
 export function level(info: LevelInfo, script: (b: Builder) => void): LevelDef {
   const def: LevelDef = { ...info, build(seed = 0) {
     const d = (info.id - 1) / (LEVELS_TOTAL - 1), b = new Builder(d, random(info.id * 101 + seed * 7919), def.edge); script(b);
-    const l: Level = { ...info, spawns: b.spawns, cues: b.cues, length: b.t, d, tough: b.tough, bite: 1 + 0.75 * d, pay: 1 + 0.15 * d }; arm(l); if (seed) vary(l, random(seed * 31 + info.id));
+    const l: Level = { ...info, spawns: b.spawns, cues: b.cues, length: b.t, d, tough: b.tough, bite: 1 + 0.75 * d, pay: (1 + 0.15 * d) * (info.rich ?? 1) }; arm(l); thin(l); if (seed) vary(l, random(seed * 31 + info.id));
+    if (!stops(info.id)) l.cues = l.cues.filter(c => c.cue !== 'dock');
     l.spawns.sort((x, y) => x.at - y.at); l.cues.sort((x, y) => x.at - y.at); return l;
   } }; return def;
 }

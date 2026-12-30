@@ -35,14 +35,14 @@ export interface ChampionSpec {
 interface Mind { cur?: Attack; f: number; pause: number; bag: Attack[]; seen: number; home: { x: number; z: number } }
 /** A single creature, or a pair, grown huge. Attacks come in shuffled order, never the same twice running. */
 export class Champion implements Boss {
-  t = 0; dying = false; deadT = 0; heads: Enemy[]; private spec: ChampionSpec; private minds: Mind[]; private phase = 0; private drops = 0;
+  t = 0; dying = false; deadT = 0; heads: Enemy[]; private spec: ChampionSpec; private minds: Mind[]; private phase = 0;
   constructor(w: World, spec: ChampionSpec) { this.spec = spec; w.herald(spec.title); this.heads = spec.heads.map(h => mk(w, h.kind, h.hp, { scale: h.scale, x: h.x, cash: Math.round(500 / spec.heads.length) })); this.minds = this.heads.map((_, i) => ({ f: 0, pause: 1 + i * 1.6, bag: [], seen: 0, home: { x: 0, z: 0 } })); }
   get lead() { return this.heads.find(h => !h.dead) ?? this.heads[this.heads.length - 1]; }
   bar() { const [a, b] = this.heads; return { l: left(a), r: left(b ?? a), open: true }; }
   step(w: World) {
     const s = this.spec, t = (this.t += STEP), k = ease(t / 4.5); if (this.heads.every(h => h.dead)) return true;
     const hp = this.heads.reduce((a, h) => a + left(h), 0) / this.heads.length, phase = Math.min(s.phases.length - 1, Math.floor((1 - hp) * s.phases.length));
-    if (phase > this.phase) { this.phase = phase; w.events.push({ type: 'bossphase', phase }); const e = this.lead; w.drop(this.drops++ % 2 ? 'power' : s.gift ?? 'repair', e.x, e.z + 2, 0); for (const m of this.minds) { m.cur = undefined; m.pause = 1.1; m.bag = []; } }
+    if (phase > this.phase) { this.phase = phase; w.events.push({ type: 'bossphase', phase }); const e = this.lead; if (phase === 1) w.drop(s.gift ?? 'repair', e.x, e.z + 2, 0); for (const m of this.minds) { m.cur = undefined; m.pause = 1.1; m.bag = []; } }
     this.heads.forEach((e, i) => {
       if (e.dead) return; const m = this.minds[i], pace = s.pace ?? 0.5, sway = s.sway ?? 6, off = i * Math.PI; e.invulnerable = t < 2.5;
       m.home.x = (s.heads[i].x ?? 0) * 0.35 + Math.sin(t * pace + off) * sway * k; m.home.z = -80 + ((s.z ?? -22) + 80) * k + Math.sin(t * 0.8 + off) * 1.4; s.each?.(w, e, phase);
@@ -55,12 +55,12 @@ export class Champion implements Boss {
 }
 export const champion = (spec: ChampionSpec) => (w: World): Boss => new Champion(w, spec);
 
-/** Several bosses, one after the other, with a repair between them. */
+/** Several bosses, one after the other. */
 export const gauntlet = (...make: ((w: World) => Boss)[]) => (w: World): Boss => {
   let cur = make[0](w), i = 0, rest = 0;
   return { t: 0, dying: false, deadT: 0, get lead() { return cur.lead; }, bar: () => cur.bar(), step(v) {
     this.t += STEP; if (rest > 0) { if ((rest -= STEP) <= 0) cur = make[i](v); return false; }
-    if (!cur.step(v)) return false; const e = cur.lead; v.boom(e.x, e.z, 5); if (++i >= make.length) return true; v.drop('repair', e.x, e.z, 0); v.drop(i % 2 ? 'shield' : 'nova', e.x + 2, e.z, 0); rest = 3; return false;
+    if (!cur.step(v)) return false; const e = cur.lead; v.boom(e.x, e.z, 5); if (++i >= make.length) return true; rest = 3; return false;
   } };
 };
 
@@ -116,7 +116,7 @@ export const gnawer = (title: string, open: string, old = false) => (w: World): 
 export const hafgufa = (title: string) => (w: World): Boss => {
   w.herald(title); const body = mk(w, 'hafgufa', 1e6, { cash: 0 }), arms = [0, 1, 2, 3].map(i => { const a = mk(w, 'tentacle', 190, { cash: 150 }); a.variant = i; return a; }), eyes: Enemy[] = []; let heart: Enemy | undefined, phase = 1, since = 0;
   body.invulnerable = true; body.counts = false; w.total--; const share = (l: Enemy[]) => ({ l: (left(l[0]) + left(l[l.length === 4 ? 1 : 2])) / 2, r: (left(l[l.length - 1]) + left(l[l.length - 2])) / 2, open: false });
-  const enter = (v: World, p: number, say: string) => { phase = p; since = 0; v.events.push({ type: 'bossphase', phase: 2 }, { type: 'message', title: say }); v.drop('repair', body.x, body.z + 9, 0); v.drop(p === 2 ? 'power' : 'shield', body.x + 3, body.z + 9, 0); };
+  const enter = (v: World, p: number, say: string) => { phase = p; since = 0; v.events.push({ type: 'bossphase', phase: 2 }, { type: 'message', title: say }); if (p === 3) v.drop('repair', body.x, body.z + 9, 0); };
   return { t: 0, dying: false, deadT: 0, lead: body, bar: () => (phase === 1 ? share(arms) : phase === 2 ? share(eyes) : { l: left(heart!), r: left(heart!), open: true }), step(v) {
     const t = (this.t += STEP), k = ease(t / 6), f = Math.round(t * 60); since += STEP; body.z = -95 + 61 * k + Math.sin(t * 0.5) * 1; body.x = Math.sin(t * 0.3) * 2 * k; body.tilt = Math.sin(t * 0.3) * 0.03; body.variant = phase === 3 ? 1 : 0;
     if (phase === 1) {

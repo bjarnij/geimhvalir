@@ -6,7 +6,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { World } from '../src/game/world.ts';
 import { pilot } from '../src/game/pilot.ts';
 import { LEVELS } from '../src/game/levels.ts';
-import { newLoadout, nextCost, UPGRADES, type Loadout, type UpgradeId } from '../src/game/upgrades.ts';
+import { newLoadout, nextCost, paid, UPGRADES, type Loadout, type UpgradeId } from '../src/game/upgrades.ts';
 
 const ORDER: UpgradeId[] = ['cannon', 'hull', 'rate', 'cannon', 'wings', 'magnet', 'hull', 'missiles', 'cannon', 'pods', 'rate', 'cannon', 'hull', 'missiles', 'aegis', 'cannon', 'wings', 'hull', 'rate', 'pods', 'lance', 'aegis', 'missiles', 'hull', 'cannon', 'wings', 'lance', 'hull', 'rate', 'nova', 'pods', 'magnet', 'cannon', 'missiles', 'lance', 'hull', 'aegis', 'rate', 'cannon', 'pods', 'hull', 'wings', 'missiles', 'lance', 'hull', 'nova', 'magnet'];
 export function buy(l: Loadout, cash: number, at = 1) { const have = { ...l }; for (const id of ORDER) { if (have[id] > 0) { have[id]--; continue; } if ((UPGRADES.find(u => u.id === id)!.from ?? 0) > at) continue; const c = nextCost(l, id); if (c === undefined) continue; if (c > cash) break; cash -= c; l[id]++; } return cash; }
@@ -17,10 +17,10 @@ export function play(n: number, loadout: Loadout, o: { wallet?: number; react?: 
   for (; i < 60 * 600; i++) {
     w.step(fly(i)); if (w.player.hull < hull) lost += hull - w.player.hull; hull = w.player.hull; if (o.immortal && w.player.hull < 60) hull = w.player.hull = w.player.maxHull;
     maxB = Math.max(maxB, w.bullets.length); maxE = Math.max(maxE, w.enemies.length); maxS = Math.max(maxS, w.shots.length); if (w.boss && !bossAt) bossAt = w.time;
-    if (w.state === 'dock') { const before = { ...w.loadout }; if (shop) { const have = wallet + w.cash - used; used += have - buy(w.loadout, have, n); } w.refit(before); hull = w.player.hull; }
+    if (w.state === 'dock') { const before = { ...w.loadout }; if (shop) { const have = wallet + paid(w.cash, false) - used; used += have - buy(w.loadout, have, n); } w.refit(before); hull = w.player.hull; }
     if (w.state !== 'play') break;
   }
-  return { result: w.state, time: Math.round(w.time), hull: Math.round(w.player.hull), hits: w.hits, lost: Math.round(lost), cash: w.cash, left: wallet + w.cash - used, kills: w.kills / Math.max(1, w.total), score: w.score, boss: bossAt ? Math.round(w.time - bossAt) : 0, maxB, maxE, maxS };
+  return { result: w.state, time: Math.round(w.time), hull: Math.round(w.player.hull), hits: w.hits, lost: Math.round(lost), cash: w.cash, left: wallet + paid(w.cash, w.state === 'won') - used, kills: w.kills / Math.max(1, w.total), score: w.score, boss: bossAt ? Math.round(w.time - bossAt) : 0, maxB, maxE, maxS };
 }
 const BUDGET = [500, 2400, 4500, 7000, 9800, 12800, 16000, 19500, 23500, 28000, 33000, 38500, 44000, 50000, 56500, 63500, 71000, 79000, 88000, 98000];
 /** Average damage, in whole hulls, that pilots of three skills take on a level with the ship they could afford by then. */

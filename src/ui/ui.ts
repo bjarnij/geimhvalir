@@ -64,7 +64,7 @@ export class UI {
           ${row('<span class="shot bolt"></span><span class="shot orb"></span><span class="shot dart"></span>', 'Dodge', 'Everything magenta is enemy fire. Thin red darts are fast and aim where you are heading. Protect the small ring in the middle of your ship: shots pass through the wings.')}
           ${row(icon('cannon', 'big'), 'Get close', 'Your guns lose power with distance. Missiles and the lance do not.')}
           ${row('<span class="shot ray"></span>', 'Beams', 'A thin line shows where a beam is about to burn. Leave the line.')}
-          ${row(icon('gem', 'gem big'), 'Crystals', 'Spend them on your ship in the hangar. You keep them even if you lose.')}
+          ${row(icon('gem', 'gem big'), 'Crystals', 'Spend them on your ship in the hangar. You get half if you lose, or if you have beaten the level before.')}
           ${row(find('power', 'ice'), 'Gun power', 'Three levels. Every hit you take costs one.')}
           ${row(find('shield', 'blue'), 'Shield', 'Nothing can hurt you for seven seconds.')}
           ${row(`${find('repair', 'green')}${find('nova', 'gold')}`, 'Repair and nova', 'Patch the hull, or carry one more bomb.')}</ul></section></div>`, `help ${paused ? 'over' : ''}`);
@@ -112,11 +112,11 @@ export class UI {
   /** The part of the screen the hangar keeps free for the ship. */
   bay(): DOMRect | undefined { return document.querySelector('.bay')?.getBoundingClientRect(); }
 
-  results(w: World, won: boolean, best: number, more: boolean) {
+  results(w: World, won: boolean, best: number, more: boolean, earned: number) {
     this.stage(); const pct = Math.floor((w.kills / Math.max(1, w.total)) * 100), md = (on: boolean, ic: Icon, t: string, note = '') => `<li class="${on ? 'on' : ''}" aria-label="${t}: ${on ? 'earned' : 'not earned'}" title="${t}">${icon(ic)}<small class="num">${note}</small></li>`;
     this.menu(`<h2>${won ? w.level.name : 'Eldhrafn lost'}</h2>${won ? `<p class="lede">${w.level.after}</p>` : ''}
       ${won ? `<ul class="medals">${md(true, 'claw', 'Level cleared')}${md(pct >= 80, 'skull', 'Destroy 80% of creatures', '80%')}${md(pct >= 100, 'skull', 'Destroy every creature', '100%')}${md(w.hits === 0, 'shield', 'Take no damage', w.hits ? `${w.hits}` : '')}</ul>` : ''}
-      <div class="stats"><div class="${w.score >= best ? 'best' : ''}" aria-label="Score${w.score >= best ? ', your best yet' : ''}">${icon('crown')}<span class="num">${n(w.score)}</span></div><div aria-label="Crystals collected">${icon('gem', 'gem')}<span class="num">+${n(w.cash)}</span></div></div>
+      <div class="stats"><div class="${w.score >= best ? 'best' : ''}" aria-label="Score${w.score >= best ? ', your best yet' : ''}">${icon('crown')}<span class="num">${n(w.score)}</span></div><div aria-label="Crystals earned${earned < w.cash ? `, half of the ${n(w.cash)} collected` : ''}">${icon('gem', 'gem')}<span class="num">+${n(earned)}</span>${earned < w.cash ? '<small class="num half">½</small>' : ''}</div></div>
       <div class="btns">${won ? (more ? button('next', 'next', 'Next level', { go: true, text: 'Next' }) : button('map', 'map', 'The map', { go: true, text: 'The road' })) + button('hangar', 'hangar', 'Hangar') : button('hangar', 'hangar', 'Hangar', { go: true, text: 'Hangar' })}${button('launch', 'retry', 'Fly again')}${won ? '' : button('map', 'map', 'Back to the map')}</div>`);
   }
 

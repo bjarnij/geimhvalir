@@ -3,7 +3,7 @@ import { Sound } from './audio.ts';
 import { View, type CameraMode } from './render/view.ts';
 import { FIELD, STEP, World } from './game/world.ts';
 import { LEVELS } from './game/levels.ts';
-import { newLoadout, nextCost, type Loadout } from './game/upgrades.ts';
+import { newLoadout, nextCost, paid, type Loadout } from './game/upgrades.ts';
 import type { Input } from './game/types.ts';
 import { apple, askToInstall, ipad } from './install.ts';
 import { Pacer } from './pace.ts';
@@ -26,8 +26,8 @@ save.at = Math.min(Math.max(1, save.at), reached());
 let mode: Mode = 'loading', world = make(), banked = 0, acc = 0, prev = 0, endT = 0, slowmo = 0;
 const view = new View(document.querySelector<HTMLCanvasElement>('#view')!), sound = new Sound(); sound.set(save.music, save.effects); view.mode = save.camera; view.tuning = { zoom: save.zoom, tilt: save.tilt };
 
-/** Crystals are safe the moment you reach a shop or the run ends. */
-const bank = () => { save.cash += world.cash - banked; banked = world.cash; store(); };
+/** Pays out what has been earned so far, when you reach a shop or the run ends. The rest of a first win comes when it is won. */
+const bank = (firstWin = false) => { const due = paid(world.cash, firstWin); save.cash += due - banked; banked = due; store(); };
 const fresh = () => { world = make(); banked = 0; acc = 0; endT = 0; keys.clear(); release(); };
 const stage = (m: Mode) => { mode = m; view.staged = true; const l = LEVELS[save.at - 1]; view.dress(m === 'title' ? 'ember' : l.theme, m !== 'title' && !!l.dark && m !== 'hangar'); view.scenery.reset(m === 'title' ? 'ribs' : m === 'dock' ? world.zone : l.zone); view.scenery.pod = m === 'title' ? 1 : pod(); view.scenery.speed = 9; sound.mood = 'title'; };
 /** Living whales that swim beside you, late in the story. */
@@ -131,8 +131,8 @@ function tick(now: number) {
     slowmo = Math.max(0, slowmo - dt); const rate = slowmo > 0 ? 0.3 : 1; vdt = dt * rate; acc += vdt; let n = 0;
     while (acc >= STEP && mode === 'play') { acc -= STEP; world.step(pilot ? pilot(frameNo) : input()); frameNo++; events(); if (++n > 8) { acc = 0; break; } }
     if (mode === 'play') { view.scenery.zone = world.zone; const v = world.boss ? 6 : 15; view.scenery.speed += (v - view.scenery.speed) * dt; }
-    if (world.state === 'dead' || world.state === 'won') { endT += dt; if (endT > (world.state === 'dead' ? 2.4 : 0.6)) { const won = world.state === 'won'; trackLevel(world.level, won ? 'won' : 'lost'); bank(); const r = record(save.at), best = r.best; r.best = Math.max(best, world.score); save.best = Math.max(save.best, world.score);
-      if (won) { r.wins++; r.medals |= (world.kills >= world.total * 0.8 ? 1 : 0) | (world.kills >= world.total ? 2 : 0) | (world.hits === 0 ? 4 : 0); } store(); mode = 'results'; view.scenery.speed = 9; sound.mood = 'title'; ui.results(world, won, best, won && save.at < LEVELS.length); } }
+    if (world.state === 'dead' || world.state === 'won') { endT += dt; if (endT > (world.state === 'dead' ? 2.4 : 0.6)) { const won = world.state === 'won'; trackLevel(world.level, won ? 'won' : 'lost'); const r = record(save.at), best = r.best; bank(won && !r.wins); r.best = Math.max(best, world.score); save.best = Math.max(save.best, world.score);
+      if (won) { r.wins++; r.medals |= (world.kills >= world.total * 0.8 ? 1 : 0) | (world.kills >= world.total ? 2 : 0) | (world.hits === 0 ? 4 : 0); } store(); mode = 'results'; view.scenery.speed = 9; sound.mood = 'title'; ui.results(world, won, best, won && save.at < LEVELS.length, banked); } }
     if (keys.has('KeyQ') || keys.has('KeyE')) { view.tuning.tilt = save.tilt = Math.min(1, Math.max(-0.45, view.tuning.tilt + (keys.has('KeyE') ? 1 : -1) * dt * 0.8)); store(); }
   } else if (mode === 'paused') vdt = 0;
   view.frame(world, mode === 'play' ? Math.min(1, acc / STEP) : 1, vdt); ui.update(world, dt);
