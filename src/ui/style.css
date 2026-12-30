@@ -52,6 +52,9 @@ button:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px }
 :root:not(.touch) .dots { display: none } :root:not(.touch) .corner .opts { display: flex; gap: 6px } :root:not(.touch) .corner .opt { width: 48px; justify-content: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--dark) } :root:not(.touch) .corner .opt:hover { border-color: var(--bone) } :root:not(.touch) .corner :is(span, .switch) { display: none }
 .touch .corner .opts { display: none; position: absolute; right: 0; top: 64px; width: 250px; padding: 6px; border: 1px solid var(--line); background: #1a0a0e } .touch .corner.open .opts { display: block }
 
+:root:not(.touch) .install { display: none !important }
+.menu.add > div { width: min(560px, 100%); margin: auto } .steps { list-style: none; padding: 0 } .steps li { display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: center; min-height: 84px; padding: 12px 0; border-top: 1px solid var(--line) } .steps p { font-size: 17px; color: #cdbcae } .steps .disc path[d^="M12 5v.01"] { stroke-width: 4 } .steps b { color: var(--bone); font-weight: 600 }
+
 /* how to play */
 .menu.help { align-items: flex-start; padding-block: max(28px, env(safe-area-inset-top)); background: rgba(10, 3, 5, .8) } .menu.help > div { width: min(1060px, 100%); margin: auto }
 .help header { display: flex; align-items: center; gap: 18px; margin-bottom: 26px } .help h2 { font-size: clamp(42px, 5vw, 64px) }

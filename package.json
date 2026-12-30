@@ -12,7 +12,8 @@
     "check": "tsc --noEmit",
     "test": "node --test tools/sim.test.ts tools/pace.test.ts",
     "bot": "node tools/bot.ts",
-    "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P tools/build_models.py"
+    "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P tools/build_models.py",
+    "icon": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P tools/build_icon.py"
   },
   "dependencies": {
     "@fontsource/saira": "^5.3.1",

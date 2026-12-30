@@ -3,6 +3,7 @@ import '@fontsource/saira-extra-condensed/700.css'; import '@fontsource/saira/40
 import type { World } from '../game/world.ts';
 import { UPGRADES, nextCost, type Loadout, type UpgradeId } from '../game/upgrades.ts';
 import { icon, type Icon } from './icons.ts';
+import { installed } from '../install.ts';
 import { ACTS, LEVELS } from '../game/levels.ts';
 
 type Records = Record<number, { best: number; medals: number; wins: number }>;
@@ -11,7 +12,7 @@ const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.quer
 const n = (v: number) => Math.floor(v).toLocaleString('en-US');
 const gems = (v: number) => `${icon('gem', 'gem')}<span class="num">${n(v)}</span>`;
 const SHIELD = 7, HULL_CELL = 25;
-export interface Actions { launch(): void; hangar(): void; resume(): void; title(): void; buy(id: UpgradeId): void; undock(): void; nova(): void; camera(): void; pause(): void; consider(id: UpgradeId): void; spin(by: number): void; music(): void; effects(): void; help(): void; back(): void; map(): void; pick(n: number): void; next(): void }
+export interface Actions { launch(): void; hangar(): void; resume(): void; title(): void; buy(id: UpgradeId): void; undock(): void; nova(): void; camera(): void; pause(): void; consider(id: UpgradeId): void; spin(by: number): void; music(): void; effects(): void; help(): void; install(): void; back(): void; map(): void; pick(n: number): void; next(): void }
 const button = (act: keyof Actions, ic: Icon, label: string, o: { go?: boolean; text?: string } = {}) => `<button class="btn ${o.go ? 'go' : ''} ${o.text ? '' : 'round'}" data-do="${act}" aria-label="${label}" title="${label}">${icon(ic)}${o.text ?? ''}</button>`;
 
 export class UI {
@@ -33,12 +34,12 @@ export class UI {
   playing() { $('#menu').hidden = true; $('.hud').hidden = false; $('.pops').innerHTML = ''; (document.activeElement as HTMLElement | null)?.blur(); }
   private stage() { $('.hud').hidden = true; }
   /** Music, effects and help: rows with labels when paused, a corner of icons on the title (behind the dots on a phone). */
-  private options() { const sw = (k: 'music' | 'effects', label: string) => `<button class="opt" role="switch" data-do="${k}" data-sound="${k}" title="${label}"></button>`; return `<div class="opts">${sw('music', 'Music')}${sw('effects', 'Sound effects')}<button class="opt" data-do="help" title="How to play">${icon('help')}<span>How to play</span></button></div>`; }
+  private options(title = false) { const sw = (k: 'music' | 'effects', label: string) => `<button class="opt" role="switch" data-do="${k}" data-sound="${k}" title="${label}"></button>`; return `<div class="opts">${sw('music', 'Music')}${sw('effects', 'Sound effects')}<button class="opt" data-do="help" title="How to play">${icon('help')}<span>How to play</span></button>${title && !installed ? `<button class="opt install" data-do="install">${icon('install')}<span>Add to home screen</span></button>` : ''}</div>`; }
   private on = { music: true, effects: true };
   audio(music: boolean, effects: boolean) { this.on = { music, effects }; this.paintAudio(); }
   private paintAudio() { this.root.querySelectorAll<HTMLElement>('[data-sound]').forEach(b => { const k = b.dataset.sound as 'music' | 'effects', on = this.on[k]; b.setAttribute('aria-checked', `${on}`); b.setAttribute('aria-label', b.title); b.innerHTML = `${icon(k === 'music' ? (on ? 'music' : 'nomusic') : on ? 'sound' : 'mute')}<span>${b.title}</span><i class="switch"></i>`; }); }
   title(cash: number) {
-    this.stage(); this.menu(`<h1>Geimhvalir</h1><p class="lede">The space whales are dying. Something is eating what’s left.</p><div class="btns">${button('map', 'play', 'Play', { go: true, text: 'Play' })}${button('hangar', 'hangar', 'Hangar', cash ? { text: gems(cash) } : {})}</div><div class="corner"><button class="btn round dots" aria-label="Menu" aria-expanded="false">${icon('dots')}</button>${this.options()}</div>`);
+    this.stage(); this.menu(`<h1>Geimhvalir</h1><p class="lede">The space whales are dying. Something is eating what’s left.</p><div class="btns">${button('map', 'play', 'Play', { go: true, text: 'Play' })}${button('hangar', 'hangar', 'Hangar', cash ? { text: gems(cash) } : {})}</div><div class="corner"><button class="btn round dots" aria-label="Menu" aria-expanded="false">${icon('dots')}</button>${this.options(true)}</div>`);
     this.paintAudio(); const c = $('.corner'), dots = $('.dots'), open = (on: boolean) => { c.classList.toggle('open', on); dots.setAttribute('aria-expanded', `${on}`); }; dots.addEventListener('click', () => open(!c.classList.contains('open'))); $('#menu > div').addEventListener('pointerdown', e => { if (!c.contains(e.target as Node)) open(false); }); $('#menu').onpointerdown = e => { if (e.target === e.currentTarget) open(false); };
   }
   pause() { this.menu(`<div class="btns big">${button('resume', 'play', 'Resume', { go: true })}${button('map', 'map', 'Leave for the map')}</div>${this.options()}`, 'paused'); this.paintAudio(); }
@@ -67,6 +68,15 @@ export class UI {
           ${row(find('power', 'ice'), 'Gun power', 'Three levels. Every hit you take costs one.')}
           ${row(find('shield', 'blue'), 'Shield', 'Nothing can hurt you for seven seconds.')}
           ${row(`${find('repair', 'green')}${find('nova', 'gold')}`, 'Repair and nova', 'Patch the hull, or carry one more bomb.')}</ul></section></div>`, `help ${paused ? 'over' : ''}`);
+    $('.back').focus({ preventScroll: true });
+  }
+
+  /** The way to the home screen, for browsers that will not let the game ask. */
+  install(apple: boolean) {
+    const step = (art: string, text: string) => `<li><div class="art">${art}</div><p>${text}</p></li>`, key = (ic: Icon) => `<span class="disc">${icon(ic)}</span>`;
+    this.menu(`<header><button class="btn round back" data-do="back" aria-label="Back">${icon('back')}</button><h2>Home screen</h2></header>
+      <ol class="steps">${apple ? step(key('share'), 'Tap <b>Share</b> in your browser. If you can’t see it, tap <b>•••</b> first.') + step(key('addhome'), 'Scroll down and choose <b>Add to Home Screen</b>.') + step(icon('ship', 'big'), 'Open the game from your home screen. It keeps its own progress there, so you start again from level 1.')
+        : step(key('dots'), 'Open your browser’s menu.') + step(key('addhome'), 'Choose <b>Add to home screen</b> or <b>Install</b>.') + step(icon('ship', 'big'), 'Open the game from your home screen.')}</ol>`, 'help add');
     $('.back').focus({ preventScroll: true });
   }
 

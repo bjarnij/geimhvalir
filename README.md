@@ -34,6 +34,7 @@ The campaign has 20 levels in four acts. Each level brings something new to lear
 | `pnpm test` | Simulation tests |
 | `pnpm bot` | Bot pilots of varying skill play the campaign, buying upgrades as they go. `pnpm bot 7` plays one level, `pnpm bot curve` draws the difficulty curve |
 | `pnpm models` | Rebuild every 3D model from `tools/build_models.py` with Blender |
+| `pnpm icon` | Rebuild the home screen icons from the ship model with Blender |
 
 ## Where things are
 - `src/game/` is the simulation, with no graphics. It runs in fixed steps, so the same seed always plays the same.
@@ -42,6 +43,8 @@ The campaign has 20 levels in four acts. Each level brings something new to lear
   - `upgrades.ts` holds shop items and prices. `world.ts` holds hit points, damage and weapons.
 - `src/render/` draws it: models, particles, scenery, cameras.
 - `src/ui/` is the HUD and menus. `src/audio.ts` synthesises all sound and music.
+
+On a phone or tablet the game can be put on the home screen, where it opens without the browser around it. `src/install.ts` and `public/manifest.webmanifest` handle that.
 
 In development, add `?autopilot` to the address to watch it play itself, or in the console `rs.go(12)` to start a level and `rs.skip(150)` to jump ahead in it.
 

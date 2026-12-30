@@ -5,6 +5,7 @@ import { FIELD, STEP, World } from './game/world.ts';
 import { LEVELS } from './game/levels.ts';
 import { newLoadout, nextCost, type Loadout } from './game/upgrades.ts';
 import type { Input } from './game/types.ts';
+import { apple, askToInstall, ipad } from './install.ts';
 import { Pacer } from './pace.ts';
 import { startTracking, trackLevel } from './track.ts';
 
@@ -47,6 +48,7 @@ const act: Actions = {
   music() { sound.start(); switchSound('music'); },
   effects() { sound.start(); switchSound('effects'); if (save.effects) sound.blip(); },
   help() { ui.help(mode === 'paused'); },
+  install() { if (!askToInstall()) ui.install(apple); },
   back() { if (mode === 'paused') ui.pause(); else ui.title(save.cash); },
   consider(id) { view.consider(id); },
   spin(by) { view.spin += by; },
@@ -92,9 +94,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 // Buttons on screen follow whatever was used last: fingers, or mouse and keys.
 const touching = () => document.documentElement.classList.contains('touch'), touch = (on: boolean) => document.documentElement.classList.toggle('touch', on);
 touch(matchMedia('(pointer: coarse)').matches); addEventListener('pointerdown', e => touch(e.pointerType === 'touch'), true); addEventListener('keydown', () => touch(false), true);
-/** On a phone, fill the screen and keep it awake while flying. Both are optional: some browsers refuse. */
-/** An iPad leaves full screen when you swipe down, which is how you fly backwards, and a page cannot prevent it. */
-const ipad = /iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** On a phone, fill the screen and keep it awake while flying. Both are optional: some browsers refuse. Not on an iPad: it leaves full screen when you swipe down, which is how you fly backwards, and a page cannot prevent it. */
 let awake: WakeLockSentinel | undefined;
 const immerse = () => {
   if (!document.documentElement.classList.contains('touch')) return;
